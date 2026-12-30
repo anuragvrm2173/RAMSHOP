@@ -46,6 +46,15 @@
       </div>
     </header>
 
+    <!-- फोन-लैपटॉप सिंक सूचना पट्टी (केवल तब दिखे जब ऑनलाइन सिंक सेट न हो) -->
+    <div class="sync-notice-bar" id="localSyncNoticeBar" hidden>
+      <span class="sync-notice-text">अभी डेटा केवल इसी डिवाइस में सेव है। फोन और लैपटॉप पर सेम डेटा के लिए ऑनलाइन सिंक जोड़ें।</span>
+      <div class="sync-notice-actions">
+        <button type="button" class="btn-chip btn-chip-danger" id="goToSyncSetupBtn">सिंक सेटअप</button>
+        <button type="button" class="sync-notice-close" id="dismissSyncNoticeBtn" aria-label="बंद करें">×</button>
+      </div>
+    </div>
+
     <!-- डेस्कटॉप टैब नेविगेशन -->
     <nav class="desktop-tabs" aria-label="मुख्य अनुभाग">
       <button type="button" class="tab-btn is-active" data-tab="reminder" aria-selected="true">
@@ -650,18 +659,18 @@
           </div>
         </section>
 
-        <!-- ऑनलाइन क्लाउड सिंक (Supabase) -->
+        <!-- ऑनलाइन क्लाउड सिंक (Phone ↔ Laptop मल्टी-डिवाइस) -->
         <section class="card card-full-span" aria-labelledby="cloud-heading">
           <div class="card-header">
             <div class="card-title-group">
-              <h2 id="cloud-heading">ऑनलाइन डेटा सिंक (Supabase सेटअप)</h2>
-              <p class="card-subtitle">ऑनलाइन स्टोर करने के लिए अपना Supabase प्रोजेक्ट URL, Anon Key और दुकान कोड जोड़ें।</p>
+              <h2 id="cloud-heading">फोन ↔ लैपटॉप ऑनलाइन सिंक</h2>
+              <p class="card-subtitle">एक बार Supabase जोड़ें — फोन और लैपटॉप पर हर ग्राहक व लेनदेन अपने आप सिंक होगा।</p>
             </div>
             <span class="pill-tag" id="cloudStatusBadge">लोकल मोड</span>
           </div>
 
           <div class="info-banner" id="cloudInfoBanner">
-            अभी ऑनलाइन सिंक कनेक्ट नहीं है — आपका सारा डेटा केवल इसी डिवाइस में सुरक्षित सेव हो रहा है। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए गए हैं।
+            अभी ऑनलाइन सिंक कनेक्ट नहीं है — आपका डेटा केवल इसी डिवाइस में है, इसलिए दूसरे फोन या लैपटॉप पर नहीं दिखेगा। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए हैं।
           </div>
 
           <div class="settings-form cloud-form-grid">
@@ -670,8 +679,8 @@
               <input type="url" id="cloudUrlInput" placeholder="https://xxxx.supabase.co">
             </div>
             <div class="field-group">
-              <label for="cloudShopCodeInput">दुकान कोड / सिंक आईडी</label>
-              <input type="text" id="cloudShopCodeInput" maxlength="60" placeholder="जैसे: ganesh-jewellers-01">
+              <label for="cloudShopCodeInput">दुकान कोड (दोनों डिवाइस में सेम)</label>
+              <input type="text" id="cloudShopCodeInput" maxlength="60" placeholder="जैसे: ramshop-8472-jpr">
             </div>
             <div class="field-group field-full">
               <label for="cloudKeyInput">Supabase Publishable / Anon Key</label>
@@ -681,10 +690,12 @@
 
           <p class="field-hint cloud-meta" id="cloudSyncMeta" aria-live="polite"></p>
 
-          <div class="btn-row cloud-actions">
-            <button type="button" class="settings-primary-btn" id="connectCloudBtn">ऑनलाइन जोड़ें और सिंक करें</button>
-            <button type="button" class="settings-secondary-btn" id="pushCloudBtn" disabled>अभी अपलोड सिंक करें</button>
-            <button type="button" class="settings-secondary-btn" id="pullCloudBtn" disabled>ऑनलाइन से डेटा लाएं</button>
+          <div class="btn-row cloud-actions mobile-btn-grid">
+            <button type="button" class="settings-primary-btn" id="connectCloudBtn">ऑनलाइन जोड़ें व सिंक करें</button>
+            <button type="button" class="settings-secondary-btn" id="pushCloudBtn" disabled>अभी सिंक करें (Merge)</button>
+            <button type="button" class="settings-secondary-btn" id="pullCloudBtn" disabled>क्लाउड से ताज़ा लाएं</button>
+            <button type="button" class="settings-secondary-btn" id="copySyncConfigBtn" disabled>दूसरे डिवाइस हेतु कॉपी</button>
+            <button type="button" class="settings-secondary-btn" id="pasteSyncConfigBtn">सिंक कोड पेस्ट करें</button>
             <button type="button" class="settings-danger-btn" id="disconnectCloudBtn" hidden>कनेक्शन हटाएं</button>
           </div>
         </section>
@@ -704,7 +715,7 @@
             <span class="backup-counts" id="backupCountsText">0 ग्राहक • 0 लेनदेन</span>
           </div>
 
-          <div class="btn-row">
+          <div class="btn-row mobile-btn-grid">
             <button type="button" class="settings-primary-btn" id="exportBackupBtn">JSON बैकअप डाउनलोड</button>
             <button type="button" class="settings-secondary-btn" id="shareBackupBtn">WhatsApp / Drive पर भेजें</button>
             <button type="button" class="settings-secondary-btn" id="exportCsvBtn">ग्राहक CSV (Excel)</button>

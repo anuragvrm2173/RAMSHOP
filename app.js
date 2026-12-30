@@ -9,7 +9,9 @@
     pin: 'bakaya_reminder_pin_v1',
     activity: 'bakaya_reminder_activity_v1',
     snapshots: 'bakaya_reminder_auto_backups_v1',
-    lastBackup: 'bakaya_reminder_last_backup_v1'
+    lastBackup: 'bakaya_reminder_last_backup_v1',
+    deletedIds: 'bakaya_reminder_deleted_ids_v1',
+    syncNoticeDismissed: 'bakaya_reminder_sync_notice_off_v1'
   };
 
   const DEVANAGARI_DIGITS = '०१२३४५६७८९';
@@ -175,6 +177,9 @@
     unlockPinError: document.getElementById('unlockPinError'),
 
     // ऑनलाइन क्लाउड सिंक
+    localSyncNoticeBar: document.getElementById('localSyncNoticeBar'),
+    goToSyncSetupBtn: document.getElementById('goToSyncSetupBtn'),
+    dismissSyncNoticeBtn: document.getElementById('dismissSyncNoticeBtn'),
     cloudStatusBadge: document.getElementById('cloudStatusBadge'),
     cloudInfoBanner: document.getElementById('cloudInfoBanner'),
     cloudUrlInput: document.getElementById('cloudUrlInput'),
@@ -184,6 +189,8 @@
     connectCloudBtn: document.getElementById('connectCloudBtn'),
     pushCloudBtn: document.getElementById('pushCloudBtn'),
     pullCloudBtn: document.getElementById('pullCloudBtn'),
+    copySyncConfigBtn: document.getElementById('copySyncConfigBtn'),
+    pasteSyncConfigBtn: document.getElementById('pasteSyncConfigBtn'),
     disconnectCloudBtn: document.getElementById('disconnectCloudBtn'),
 
     // बैकअप व गतिविधि लॉग
@@ -216,7 +223,8 @@
     toast: document.getElementById('toast')
   };
 
-  let shopProfile = { name: '', phone: '', address: '' };
+  let shopProfile = { name: '', phone: '', address: '', updatedAt: '' };
+  let deletedIdsMap = {};
   let isEditingShopProfile = false;
   let editingCustomerId = null;
   let pendingDuplicateId = null;
@@ -630,9 +638,13 @@
       shopProfile = {
         name: typeof sp.name === 'string' ? sp.name : '',
         phone: typeof sp.phone === 'string' ? sp.phone : '',
-        address: typeof sp.address === 'string' ? sp.address : ''
+        address: typeof sp.address === 'string' ? sp.address : '',
+        updatedAt: typeof sp.updatedAt === 'string' ? sp.updatedAt : ''
       };
     }
+
+    const savedDeleted = readJson(STORAGE_KEYS.deletedIds, {});
+    deletedIdsMap = (savedDeleted && typeof savedDeleted === 'object') ? savedDeleted : {};
 
     const savedHist = readJson(STORAGE_KEYS.history, []);
     historyRecords = Array.isArray(savedHist)
@@ -692,6 +704,7 @@
   }
 
   function saveShopProfileLocal(syncDraftName) {
+    shopProfile.updatedAt = new Date().toISOString();
     writeJson(STORAGE_KEYS.shopProfile, shopProfile);
     if (syncDraftName) {
       state.shopName = shopProfile.name;
@@ -1821,27 +1834,32 @@
     el.cloudKeyInput.value = cfg.anonKey || '';
     el.pushCloudBtn.disabled = !ok;
     el.pullCloudBtn.disabled = !ok;
+    el.copySyncConfigBtn.disabled = !ok;
     el.disconnectCloudBtn.hidden = !ok;
+
+    const noticeDismissed = readJson(STORAGE_KEYS.syncNoticeDismissed, false);
+    el.localSyncNoticeBar.hidden = ok || Boolean(noticeDismissed);
+
     el.headerSyncPill.classList.remove('is-online', 'is-offline');
     if (!online) {
       el.headerSyncPill.classList.add('is-offline');
-      el.headerSyncText.textContent = 'ऑफ़लाइन मोड';
+      el.headerSyncText.textContent = 'ऑफ़लाइन';
     } else if (ok) {
       el.headerSyncPill.classList.add('is-online');
-      el.headerSyncText.textContent = 'ऑनलाइन सिंक चालू';
+      el.headerSyncText.textContent = 'सिंक चालू';
     } else {
-      el.headerSyncText.textContent = 'लोकल सेव';
+      el.headerSyncText.textContent = 'लोकल';
     }
     el.cloudStatusBadge.textContent = ok ? (online ? 'कनेक्टेड' : 'ऑफ़लाइन') : 'लोकल मोड';
     el.cloudStatusBadge.classList.toggle('is-active', ok && online);
     el.cloudInfoBanner.classList.toggle('is-connected', ok);
     if (ok) {
       el.cloudInfoBanner.textContent = online
-        ? `Supabase से जुड़ा है (दुकान कोड: ${cfg.shopCode})। बदलाव होने पर डेटा ऑनलाइन भी सिंक होता है।`
-        : 'इंटरनेट बंद है। डेटा डिवाइस में सुरक्षित है — इंटरनेट आते ही सिंक कर सकते हैं।';
+        ? `Supabase से जुड़ा है (दुकान कोड: ${cfg.shopCode})। फोन और लैपटॉप दोनों का डेटा अपने आप मर्ज व सिंक होता है।`
+        : 'इंटरनेट बंद है। डेटा डिवाइस में सुरक्षित है — इंटरनेट आते ही सिंक हो जाएगा।';
       el.cloudSyncMeta.textContent = cfg.lastSyncAt ? `अंतिम ऑनलाइन सिंक: ${formatTimeShort(cfg.lastSyncAt)}` : 'अभी पहला ऑनलाइन सिंक बाकी है।';
     } else {
-      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक कनेक्ट नहीं है — सारा डेटा केवल इसी डिवाइस में सुरक्षित है। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए गए हैं।';
+      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक कनेक्ट नहीं है — आपका डेटा केवल इसी डिवाइस में है, इसलिए दूसरे फोन या लैपटॉप पर नहीं दिखेगा। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए हैं।';
       el.cloudSyncMeta.textContent = '';
     }
   }
@@ -1851,7 +1869,7 @@
     const cfg = window.BakayaCloudSync.loadConfig();
     if (!window.BakayaCloudSync.isConfigured(cfg) || !navigator.onLine) return;
     clearTimeout(cloudSyncTimer);
-    cloudSyncTimer = setTimeout(() => pushToCloud(true), 1500);
+    cloudSyncTimer = setTimeout(() => pushToCloud(true), 1200);
   }
 
   async function pushToCloud(silent) {
@@ -1859,44 +1877,81 @@
     const cfg = window.BakayaCloudSync.loadConfig();
     if (!window.BakayaCloudSync.isConfigured(cfg)) return;
     try {
-      const res = await window.BakayaCloudSync.push(cfg, {
+      el.cloudSyncMeta.textContent = 'दोनों डिवाइस का डेटा मर्ज व सिंक हो रहा है...';
+      const res = await window.BakayaCloudSync.syncNow(cfg, {
         shopProfile,
         records: historyRecords,
+        deletedIds: deletedIdsMap,
         pinHash: pinRecord ? `${pinRecord.salt}:${pinRecord.hash}` : null
       });
       if (res.ok) {
+        if (Array.isArray(res.records)) {
+          historyRecords = res.records;
+          writeJson(STORAGE_KEYS.history, historyRecords);
+        }
+        if (res.deletedIds && typeof res.deletedIds === 'object') {
+          deletedIdsMap = res.deletedIds;
+          writeJson(STORAGE_KEYS.deletedIds, deletedIdsMap);
+        }
+        if (res.shopProfile && typeof res.shopProfile === 'object') {
+          shopProfile = Object.assign({}, shopProfile, res.shopProfile);
+          writeJson(STORAGE_KEYS.shopProfile, shopProfile);
+          syncShopProfileInputs();
+        }
+        renderHistory();
+        renderReports();
         renderCloudStatusUI();
-        if (!silent) showToast('डेटा ऑनलाइन सिंक हो गया।');
+        if (!silent) showToast('फोन व क्लाउड का डेटा सफलतापूर्वक सिंक हो गया!');
+      } else if (!silent) {
+        showToast(res.message || 'सिंक नहीं हो सका।');
       }
     } catch (_err) {
+      el.cloudSyncMeta.textContent = 'ऑनलाइन सिंक में समस्या आई — कृपया URL, Anon Key और टेबल जांचें।';
       if (!silent) showToast('ऑनलाइन सिंक असफल रहा। कृपया सेटअप जांचें।');
     }
   }
 
-  async function pullFromCloud() {
+  async function pullFromCloud(silent) {
     if (!window.BakayaCloudSync) return;
     const cfg = window.BakayaCloudSync.loadConfig();
     if (!window.BakayaCloudSync.isConfigured(cfg)) return;
     try {
       const res = await window.BakayaCloudSync.pull(cfg);
       if (!res.ok || res.empty) {
-        showToast(res.empty ? 'ऑनलाइन इस दुकान कोड का कोई डेटा नहीं मिला।' : 'डेटा नहीं लाया जा सका।');
+        if (!silent) showToast(res.empty ? 'क्लाउड में इस दुकान कोड का अभी कोई डेटा नहीं मिला।' : 'डेटा नहीं लाया जा सका।');
         return;
       }
-      if (res.shopProfile) {
-        shopProfile = Object.assign({}, shopProfile, res.shopProfile);
-        writeJson(STORAGE_KEYS.shopProfile, shopProfile);
-        syncShopProfileInputs();
+      if (res.deletedIds && typeof res.deletedIds === 'object') {
+        deletedIdsMap = window.BakayaCloudSync.mergeDeletedMap(deletedIdsMap, res.deletedIds);
+        writeJson(STORAGE_KEYS.deletedIds, deletedIdsMap);
+      }
+      if (res.shopProfile && typeof res.shopProfile === 'object') {
+        const lTs = String(shopProfile.updatedAt || '');
+        const rTs = String(res.shopProfile.updatedAt || '');
+        if (rTs >= lTs || !hasShopProfileData()) {
+          shopProfile = Object.assign({}, shopProfile, res.shopProfile);
+          writeJson(STORAGE_KEYS.shopProfile, shopProfile);
+          if (!state.shopName && shopProfile.name) {
+            state.shopName = shopProfile.name;
+            el.shopName.value = state.shopName;
+            saveDraft();
+          }
+          syncShopProfileInputs();
+        }
       }
       if (Array.isArray(res.records)) {
-        mergeRecords(res.records);
+        historyRecords = window.BakayaCloudSync.mergeRecordsConflictFree(historyRecords, res.records, deletedIdsMap);
         writeJson(STORAGE_KEYS.history, historyRecords);
         renderHistory();
+        renderReports();
+        renderBackupStatus();
       }
+      const updatedCfg = Object.assign({}, cfg, { lastSyncAt: new Date().toISOString() });
+      window.BakayaCloudSync.saveConfig(updatedCfg);
       renderCloudStatusUI();
-      showToast('ऑनलाइन डेटा सफलतापूर्वक मिल गया।');
+      if (!silent) showToast('क्लाउड से ताज़ा डेटा आ गया!');
     } catch (_err) {
-      showToast('ऑनलाइन डेटा लाने में समस्या आई।');
+      if (!silent) showToast('क्लाउड से डेटा लाने में समस्या आई।');
     }
   }
 
@@ -2285,6 +2340,8 @@
       else if (action === 'cancel-delete') { confirmDeleteId = null; renderHistory(); }
       else if (action === 'confirm-delete') {
         const deleted = historyRecords.find((r) => r.id === id);
+        deletedIdsMap[id] = new Date().toISOString();
+        writeJson(STORAGE_KEYS.deletedIds, deletedIdsMap);
         historyRecords = historyRecords.filter((r) => r.id !== id);
         if (state.activeRecordId === id) {
           state.activeRecordId = null; state.refNo = generateRefNo(state.dueDate, true, 'BR');
@@ -2386,13 +2443,21 @@
       else { el.unlockPinError.textContent = 'गलत PIN — फिर कोशिश करें।'; el.unlockPinError.hidden = false; el.unlockPinInput.value = ''; }
     });
 
-    // क्लाउड सिंक
+    // क्लाउड सिंक व नोटिस पट्टी
+    el.goToSyncSetupBtn.addEventListener('click', () => {
+      switchTab('settings');
+      setTimeout(() => el.cloudUrlInput.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    });
+    el.dismissSyncNoticeBtn.addEventListener('click', () => {
+      writeJson(STORAGE_KEYS.syncNoticeDismissed, true);
+      el.localSyncNoticeBar.hidden = true;
+    });
     el.connectCloudBtn.addEventListener('click', async () => {
       if (!window.BakayaCloudSync) return;
       const url = el.cloudUrlInput.value.trim().replace(/\/+$/, '');
       const anonKey = el.cloudKeyInput.value.trim();
       const shopCode = el.cloudShopCodeInput.value.trim();
-      if (!/^https:\/\/[a-z0-9.-]+/i.test(url) || anonKey.length <= 10 || shopCode.length < 2) {
+      if (!/^https?:\/\/[a-z0-9.-]+/i.test(url) || anonKey.length <= 10 || shopCode.length < 2) {
         showToast('सही Supabase URL, Anon Key और दुकान कोड दर्ज करें।'); return;
       }
       window.BakayaCloudSync.saveConfig({ provider: 'supabase', url, anonKey, shopCode, lastSyncAt: '' });
@@ -2400,15 +2465,58 @@
       await pushToCloud(false);
     });
     el.pushCloudBtn.addEventListener('click', () => pushToCloud(false));
-    el.pullCloudBtn.addEventListener('click', pullFromCloud);
+    el.pullCloudBtn.addEventListener('click', () => pullFromCloud(false));
+    el.copySyncConfigBtn.addEventListener('click', async () => {
+      if (!window.BakayaCloudSync) return;
+      const cfg = window.BakayaCloudSync.loadConfig();
+      if (!window.BakayaCloudSync.isConfigured(cfg)) return;
+      const code = `RAMSHOP-SYNC:${btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, anonKey: cfg.anonKey, shopCode: cfg.shopCode }))))}`;
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code);
+        else {
+          const ta = document.createElement('textarea'); ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        showToast('सिंक कोड कॉपी हो गया — इसे दूसरे डिवाइस में पेस्ट करें।');
+      } catch (_err) { showToast('कॉपी नहीं हो सका।'); }
+    });
+    el.pasteSyncConfigBtn.addEventListener('click', async () => {
+      try {
+        const text = (navigator.clipboard && window.isSecureContext)
+          ? (await navigator.clipboard.readText()).trim()
+          : (window.prompt('दूसरे डिवाइस से कॉपी किया गया RAMSHOP-SYNC कोड यहाँ पेस्ट करें:') || '').trim();
+        if (!text.startsWith('RAMSHOP-SYNC:')) {
+          showToast('सही सिंक कोड नहीं मिला।'); return;
+        }
+        const raw = decodeURIComponent(escape(atob(text.replace('RAMSHOP-SYNC:', '').trim())));
+        const parsed = JSON.parse(raw);
+        if (!parsed.url || !parsed.anonKey || !parsed.shopCode) {
+          showToast('अधूरा सिंक कोड।'); return;
+        }
+        window.BakayaCloudSync.saveConfig({
+          provider: 'supabase',
+          url: String(parsed.url).trim().replace(/\/+$/, ''),
+          anonKey: String(parsed.anonKey).trim(),
+          shopCode: String(parsed.shopCode).trim(),
+          lastSyncAt: ''
+        });
+        renderCloudStatusUI();
+        await pushToCloud(false);
+      } catch (_err) {
+        showToast('सिंक कोड पढ़ा नहीं जा सका। कृपया मैन्युअली भरें।');
+      }
+    });
     el.disconnectCloudBtn.addEventListener('click', () => {
       if (!window.BakayaCloudSync) return;
       window.BakayaCloudSync.clearConfig();
       renderCloudStatusUI();
       showToast('ऑनलाइन कनेक्शन हटाया गया।');
     });
-    window.addEventListener('online', () => { renderCloudStatusUI(); scheduleCloudPush(); });
+    window.addEventListener('online', () => { renderCloudStatusUI(); pushToCloud(true); });
     window.addEventListener('offline', renderCloudStatusUI);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') pullFromCloud(true);
+    });
 
     // बैकअप (JSON, WhatsApp शेयर, दोनों CSV, रीस्टोर प्रीव्यू, ऑटो स्नैपशॉट)
     el.exportBackupBtn.addEventListener('click', handleExportJsonBackup);
@@ -2494,4 +2602,8 @@
   renderActivityLog();
   registerServiceWorker();
   if (pinRecord) lockApp();
+  // ऐप खुलते ही यदि क्लाउड सिंक कनेक्टेड हो तो ताज़ा डेटा लाएं
+  if (navigator.onLine && window.BakayaCloudSync && window.BakayaCloudSync.isConfigured(window.BakayaCloudSync.loadConfig())) {
+    pullFromCloud(true);
+  }
 })();

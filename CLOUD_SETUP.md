@@ -1,11 +1,11 @@
-# ऑनलाइन क्लाउड सिंक सेटअप (Supabase)
+# फोन और लैपटॉप पर लाइव सिंक सेटअप (Supabase — मुफ्त)
 
-यह वेबसाइट पहले से **ऑफ़लाइन (PWA)** और **ऑनलाइन क्लाउड सिंक (`cloud-sync.js`)** के लिए तैयार है।  
-जब तक आप अपने Supabase प्रोजेक्ट की जानकारी नहीं डालते, तब तक सारा डेटा **केवल आपके डिवाइस (`localStorage`)** में सुरक्षित रहता है।
+अब `cloud-sync.js` **conflict-free multi-device merge** (`records + transactions + deleted_ids`) सपोर्ट करता है।  
+एक बार नीचे दिए 2 मिनट के स्टेप्स पूरा करने के बाद **फोन पर सेव किया हुआ डेटा लैपटॉप पर अपने आप दिखेगा** (और लैपटॉप वाला फोन पर!)।
 
 ## चरण 1: मुफ्त Supabase प्रोजेक्ट बनाएं
-1. [https://supabase.com](https://supabase.com) पर जाएं और नया प्रोजेक्ट बनाएं।
-2. **SQL Editor** खोलें और नीचे दी गई SQL क्वेरी चलाएं:
+1. [https://supabase.com](https://supabase.com) खोलें और नया प्रोजेक्ट बनाएं।
+2. बाईं तरफ **SQL Editor** में जाएं और यह SQL पेस्ट करके **Run** दबाएं:
 
 ```sql
 create table if not exists public.bakaya_sync_store (
@@ -13,13 +13,18 @@ create table if not exists public.bakaya_sync_store (
   pin_hash text,
   shop_profile jsonb not null default '{}'::jsonb,
   records jsonb not null default '[]'::jsonb,
+  deleted_ids jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
--- सुरक्षा के लिए प्रोडक्शन में RLS (Row Level Security) या Edge Function जोड़ना अनुशंसित है।
+-- यदि आपकी पुरानी टेबल पहले से बनी हुई है, तो यह लाइन भी चला दें:
+alter table public.bakaya_sync_store
+  add column if not exists deleted_ids jsonb not null default '{}'::jsonb;
+
 alter table public.bakaya_sync_store enable row level security;
 
--- अस्थायी प्रारंभिक परीक्षण नीति (उपयोग से पहले अपनी Auth / Edge Function नीति से बदलें)
+-- प्रारंभिक सरल सिंक नीति (अतिरिक्त सुरक्षा के लिए बाद में Supabase Auth जोड़ें)
+drop policy if exists "Allow shop sync via anon key" on public.bakaya_sync_store;
 create policy "Allow shop sync via anon key"
   on public.bakaya_sync_store
   for all
@@ -27,17 +32,15 @@ create policy "Allow shop sync via anon key"
   with check (true);
 ```
 
-> **सुरक्षा सूचना:** 4–6 अंकों का PIN केवल सामान्य ऐप लॉक के लिए सुविधाजनक है। सार्वजनिक वेबसाइट पर ग्राहकों के संवेदनशील बकाया डेटा को पूरी तरह सुरक्षित रखने के लिए आगे चलकर Supabase Auth या Edge Function द्वारा सर्वर-साइड सत्यापन जोड़ना सबसे सुरक्षित रहता है।
-
-## चरण 2: वेबसाइट में कनेक्ट करें
-1. Supabase के **Project Settings → API** से कॉपी करें:
+## चरण 2: फोन और लैपटॉप दोनों में जोड़ें
+1. Supabase में **Project Settings → API** खोलकर कॉपी करें:
    - **Project URL** (`https://xxxx.supabase.co`)
    - **Publishable / Anon Key**
-2. वेबसाइट के **दुकान / सिंक** टैब में जाएं।
-3. **ऑनलाइन क्लाउड सिंक (Supabase)** बॉक्स में:
-   - प्रोजेक्ट URL पेस्ट करें
-   - Anon Key पेस्ट करें
-   - एक छोटा **दुकान कोड / सिंक आईडी** लिखें (जैसे: `ganesh-jewellers-01`)
-4. **ऑनलाइन जोड़ें और सिंक करें** दबाएं।
+2. वेबसाइट के **सेटिंग** टैब → **ऑनलाइन डेटा सिंक (Phone ↔ Laptop)** में वही:
+   - प्रोजेक्ट URL
+   - Anon Key
+   - दुकान कोड (जैसे: `ganesh-jewellers-01`)
+   डालकर **ऑनलाइन जोड़ें और सिंक करें** दबाएं।
+3. उसी सेक्शन में **दूसरे डिवाइस का सिंक कोड कॉपी करें** बटन दबाकर लैपटॉप पर पेस्ट करके जोड़ सकते हैं!
 
-अब दूसरे फोन पर भी यही URL, Anon Key और दुकान कोड डालकर **ऑनलाइन से डेटा लाएं** दबाने से पूरा ग्राहक इतिहास और दुकान विवरण सिंक हो जाएगा।
+> **सुरक्षा सूचना:** `shop_code` को छोटा/आसान न रखें — इसे थोड़े कठिन कोड (जैसे `ramshop-8472-jpr`) की तरह रखें और ऐप पर **4–6 अंकों का PIN** भी चालू रखें।

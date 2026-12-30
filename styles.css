@@ -2433,6 +2433,190 @@ textarea:focus {
 }
 
 /* =========================================================
+   डेडिकेटेड नेटिव-स्टाइल मोबाइल UI एवं बॉटम शीट मोडल
+   ========================================================= */
+.sync-notice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: #FFF6E3;
+  border: 1px solid #E5C169;
+  color: #6B4206;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.38;
+}
+
+.sync-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sync-notice-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sync-notice-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(120, 77, 9, 0.12);
+  color: #6B4206;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mobile-btn-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.mobile-btn-grid > button,
+.mobile-btn-grid > label {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 10px;
+  font-size: 0.84rem;
+  text-align: center;
+  line-height: 1.25;
+}
+
+@media (max-width: 959px) {
+  /* कॉम्पैक्ट स्टिकी ऐप बार (मोबाइल पर अधिक काम की जगह) */
+  .app-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    margin: -12px -12px 12px;
+    border-radius: 0 0 18px 18px;
+    border-top: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .brand-row {
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-emblem {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .brand-emblem svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .brand-text {
+    min-width: 0;
+  }
+
+  .brand-text h1 {
+    font-size: 1.12rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .brand-text p {
+    display: none;
+  }
+
+  .header-right {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .sync-status-pill {
+    padding: 4px 9px;
+    font-size: 0.7rem;
+  }
+
+  /* iOS/Android auto-zoom रोकने के लिए इनपुट फॉन्ट */
+  input[type="text"],
+  input[type="tel"],
+  input[type="date"],
+  input[type="url"],
+  input[type="password"],
+  input[type="search"],
+  input[type="month"],
+  textarea {
+    font-size: 16px;
+  }
+
+  /* नेटिव मोबाइल बॉटम शीट मोडल */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-sheet {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-right: 0;
+    padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    position: relative;
+  }
+
+  .modal-sheet::before {
+    content: '';
+    display: block;
+    width: 42px;
+    height: 4px;
+    margin: 0 auto -4px;
+    border-radius: 999px;
+    background: #D8CBB3;
+    flex-shrink: 0;
+  }
+
+  .snapshot-row {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .snapshot-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .snapshot-actions .btn-chip {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 560px) {
+  .mobile-btn-grid {
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  }
+}
+
+/* =========================================================
    टोस्ट संदेश एवं फूटर
    ========================================================= */
 .toast {
