@@ -650,6 +650,20 @@
               <label for="confirmPinInput">PIN दोबारा लिखें</label>
               <input type="password" id="confirmPinInput" inputmode="numeric" maxlength="6" placeholder="वही PIN दोबारा डालें">
             </div>
+            <div class="field-group">
+              <label for="autoLockTimeoutSelect">ऑटो इनएक्टिविटी लॉक (निष्क्रिय रहने पर)</label>
+              <select id="autoLockTimeoutSelect" class="clean-select">
+                <option value="1">1 मिनट बाद लॉक करें</option>
+                <option value="2" selected>2 मिनट बाद लॉक करें</option>
+                <option value="5">5 मिनट बाद लॉक करें</option>
+                <option value="10">10 मिनट बाद लॉक करें</option>
+                <option value="0">बंद (केवल लिंक खोलने पर)</option>
+              </select>
+            </div>
+            <label class="toggle-check-row" for="lockOnReturnCheck">
+              <input type="checkbox" id="lockOnReturnCheck" checked>
+              <span>ऐप / टैब बैकग्राउंड से वापस खोलने पर PIN मांगें</span>
+            </label>
             <p class="field-hint" id="pinFeedback" aria-live="polite"></p>
             <div class="btn-row">
               <button type="button" class="settings-primary-btn" id="savePinBtn">PIN सेव करें</button>
@@ -1005,6 +1019,8 @@
           type="password"
           id="unlockPinInput"
           inputmode="numeric"
+          pattern="[0-9]*"
+          enterkeyhint="done"
           maxlength="6"
           placeholder="••••"
           aria-label="PIN दर्ज करें"

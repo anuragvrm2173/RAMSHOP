@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bakaya-reminder-v9';
+const CACHE_NAME = 'bakaya-reminder-v10';
 
 const CORE_ASSETS = [
   './',

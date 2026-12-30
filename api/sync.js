@@ -260,6 +260,7 @@ module.exports = async function handler(req, res) {
         shopProfile: mergedShop,
         records: mergedRecords,
         deletedIds: mergedDeleted,
+        pinHash: nextDoc.pinHash,
         updatedAt: nowIso
       });
     }

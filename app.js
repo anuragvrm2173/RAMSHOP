@@ -12,7 +12,8 @@
     lastBackup: 'bakaya_reminder_last_backup_v1',
     deletedIds: 'bakaya_reminder_deleted_ids_v1',
     syncNoticeDismissed: 'bakaya_reminder_sync_notice_off_v1',
-    syncManualOff: 'bakaya_reminder_sync_manual_off_v1'
+    syncManualOff: 'bakaya_reminder_sync_manual_off_v1',
+    securityPrefs: 'bakaya_reminder_security_prefs_v1'
   };
 
   const DEVANAGARI_DIGITS = '०१२३४५६७८९';
@@ -168,6 +169,8 @@
     currentPinInput: document.getElementById('currentPinInput'),
     newPinInput: document.getElementById('newPinInput'),
     confirmPinInput: document.getElementById('confirmPinInput'),
+    autoLockTimeoutSelect: document.getElementById('autoLockTimeoutSelect'),
+    lockOnReturnCheck: document.getElementById('lockOnReturnCheck'),
     pinFeedback: document.getElementById('pinFeedback'),
     savePinBtn: document.getElementById('savePinBtn'),
     lockAppBtn: document.getElementById('lockAppBtn'),
@@ -239,6 +242,9 @@
   let historySearchQuery = '';
   let confirmDeleteId = null;
   let pinRecord = null;
+  let securityPrefs = { autoLockMinutes: 2, lockOnReturn: true };
+  let idleTimer = null;
+  let hiddenAtMs = 0;
   let state = createDefaultState();
   let currentPdf = null;
   let toastTimer = null;
@@ -657,6 +663,15 @@
 
     const savedPin = readJson(STORAGE_KEYS.pin, null);
     pinRecord = (savedPin && savedPin.salt && savedPin.hash) ? savedPin : null;
+
+    const savedSec = readJson(STORAGE_KEYS.securityPrefs, null);
+    if (savedSec && typeof savedSec === 'object') {
+      const mins = Number(savedSec.autoLockMinutes);
+      securityPrefs = {
+        autoLockMinutes: [0, 1, 2, 5, 10].includes(mins) ? mins : 2,
+        lockOnReturn: savedSec.lockOnReturn !== false
+      };
+    }
 
     const draft = readJson(STORAGE_KEYS.draft, null);
     const validTypes = ['gold', 'silver', 'cash', 'mixed'];
@@ -1800,6 +1815,22 @@
     return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
   }
 
+  function applySyncedPinHash(pinHashStr) {
+    if (!pinHashStr || typeof pinHashStr !== 'string' || !pinHashStr.includes(':')) return;
+    if (pinRecord && `${pinRecord.salt}:${pinRecord.hash}` === pinHashStr) return;
+    const sep = pinHashStr.indexOf(':');
+    const salt = pinHashStr.slice(0, sep);
+    const hash = pinHashStr.slice(sep + 1);
+    if (!salt || !hash) return;
+    const hadNoPin = !pinRecord;
+    pinRecord = { salt, hash };
+    writeJson(STORAGE_KEYS.pin, pinRecord);
+    renderPinSettingsUI();
+    if (hadNoPin) {
+      lockApp();
+    }
+  }
+
   function renderPinSettingsUI() {
     const on = Boolean(pinRecord && pinRecord.hash && pinRecord.salt);
     el.pinStatusBadge.textContent = on ? 'चालू' : 'बंद';
@@ -1808,12 +1839,36 @@
     el.lockAppBtn.hidden = !on;
     el.removePinBtn.hidden = !on;
     el.lockNowHeaderBtn.hidden = !on;
+    if (el.autoLockTimeoutSelect) {
+      el.autoLockTimeoutSelect.value = String(securityPrefs.autoLockMinutes);
+    }
+    if (el.lockOnReturnCheck) {
+      el.lockOnReturnCheck.checked = Boolean(securityPrefs.lockOnReturn);
+    }
   }
 
-  function lockApp() {
+  function resetInactivityTimer() {
+    clearTimeout(idleTimer);
+    if (!pinRecord || !el.pinLockOverlay.hidden) return;
+    const mins = Number(securityPrefs.autoLockMinutes) || 0;
+    if (mins <= 0) return;
+    idleTimer = setTimeout(() => {
+      if (pinRecord && el.pinLockOverlay.hidden) {
+        lockApp('लंबे समय तक निष्क्रिय रहने के कारण ऐप लॉक हो गया।');
+      }
+    }, mins * 60 * 1000);
+  }
+
+  function lockApp(reasonText) {
     if (!pinRecord) return;
+    clearTimeout(idleTimer);
     el.unlockPinInput.value = '';
-    el.unlockPinError.hidden = true;
+    if (reasonText) {
+      el.unlockPinError.textContent = reasonText;
+      el.unlockPinError.hidden = false;
+    } else {
+      el.unlockPinError.hidden = true;
+    }
     el.pinLockOverlay.hidden = false;
     document.body.style.overflow = 'hidden';
     setTimeout(() => el.unlockPinInput.focus(), 60);
@@ -1821,7 +1876,9 @@
 
   function unlockApp() {
     el.pinLockOverlay.hidden = true;
+    el.unlockPinError.hidden = true;
     document.body.style.overflow = '';
+    resetInactivityTimer();
   }
 
   const DEFAULT_AUTO_SHOP_CODE = 'ramshop-main';
@@ -1919,7 +1976,10 @@
           historyRecords = res.records;
           writeJson(STORAGE_KEYS.history, historyRecords);
         }
-        if (res.deletedIds && typeof res.deletedIds === 'object') {
+        if (res.pinHash) {
+        applySyncedPinHash(res.pinHash);
+      }
+      if (res.deletedIds && typeof res.deletedIds === 'object') {
           deletedIdsMap = res.deletedIds;
           writeJson(STORAGE_KEYS.deletedIds, deletedIdsMap);
         }
@@ -1956,6 +2016,9 @@
       if (res.empty) {
         if (!silent) showToast('क्लाउड में इस दुकान कोड का अभी कोई डेटा नहीं मिला।');
         return;
+      }
+      if (res.pinHash) {
+        applySyncedPinHash(res.pinHash);
       }
       if (res.deletedIds && typeof res.deletedIds === 'object') {
         deletedIdsMap = window.BakayaCloudSync.mergeDeletedMap(deletedIdsMap, res.deletedIds);
@@ -2459,7 +2522,7 @@
       writeJson(STORAGE_KEYS.pin, pinRecord);
       el.currentPinInput.value = ''; el.newPinInput.value = ''; el.confirmPinInput.value = '';
       el.pinFeedback.textContent = 'सुरक्षा PIN चालू हो गया है।'; el.pinFeedback.classList.add('is-valid');
-      renderPinSettingsUI(); logActivity('सुरक्षा PIN सेट/अपडेट किया गया।'); scheduleCloudPush(); showToast('PIN सेव हो गया।');
+      renderPinSettingsUI(); resetInactivityTimer(); logActivity('सुरक्षा PIN सेट/अपडेट किया गया।'); scheduleCloudPush(); showToast('PIN सेव हो गया।');
     });
     el.removePinBtn.addEventListener('click', async () => {
       if (!pinRecord) return;
@@ -2468,15 +2531,38 @@
       }
       pinRecord = null; try { window.localStorage.removeItem(STORAGE_KEYS.pin); } catch (_e) {}
       el.currentPinInput.value = ''; el.pinFeedback.textContent = 'सुरक्षा PIN हटा दिया गया।'; el.pinFeedback.classList.add('is-valid');
-      renderPinSettingsUI(); logActivity('सुरक्षा PIN हटाया गया।'); scheduleCloudPush(); showToast('PIN हटा दिया गया।');
+      renderPinSettingsUI(); clearTimeout(idleTimer); logActivity('सुरक्षा PIN हटाया गया।'); scheduleCloudPush(); showToast('PIN हटा दिया गया।');
     });
-    el.lockAppBtn.addEventListener('click', lockApp);
-    el.lockNowHeaderBtn.addEventListener('click', lockApp);
+    el.autoLockTimeoutSelect.addEventListener('change', (e) => {
+      securityPrefs.autoLockMinutes = Number(e.target.value) || 0;
+      writeJson(STORAGE_KEYS.securityPrefs, securityPrefs);
+      resetInactivityTimer();
+      showToast(securityPrefs.autoLockMinutes > 0
+        ? `${securityPrefs.autoLockMinutes} मिनट निष्क्रिय रहने पर ऐप लॉक होगा।`
+        : 'ऑटो इनएक्टिविटी लॉक बंद किया गया।');
+    });
+    el.lockOnReturnCheck.addEventListener('change', (e) => {
+      securityPrefs.lockOnReturn = Boolean(e.target.checked);
+      writeJson(STORAGE_KEYS.securityPrefs, securityPrefs);
+      showToast(securityPrefs.lockOnReturn
+        ? 'बैकग्राउंड से लौटने पर PIN मांगा जाएगा।'
+        : 'बैकग्राउंड लॉक बंद किया गया।');
+    });
+    el.lockAppBtn.addEventListener('click', () => lockApp());
+    el.lockNowHeaderBtn.addEventListener('click', () => lockApp());
     el.unlockPinForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!pinRecord) return unlockApp();
-      if ((await hashPin(normalizeDigits(el.unlockPinInput.value).trim(), pinRecord.salt)) === pinRecord.hash) unlockApp();
-      else { el.unlockPinError.textContent = 'गलत PIN — फिर कोशिश करें।'; el.unlockPinError.hidden = false; el.unlockPinInput.value = ''; }
+      const entered = normalizeDigits(el.unlockPinInput.value).trim();
+      if ((await hashPin(entered, pinRecord.salt)) === pinRecord.hash) unlockApp();
+      else { el.unlockPinError.textContent = 'गलत PIN — फिर कोशिश करें।'; el.unlockPinError.hidden = false; el.unlockPinInput.value = ''; el.unlockPinInput.focus(); }
+    });
+
+    // यूजर एक्टिविटी से इनएक्टिविटी लॉक टाइमर रीसेट करें
+    ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((evt) => {
+      document.addEventListener(evt, () => {
+        if (pinRecord && el.pinLockOverlay.hidden) resetInactivityTimer();
+      }, { passive: true });
     });
 
     // Vercel क्लाउड सिंक व नोटिस पट्टी
@@ -2516,7 +2602,23 @@
     window.addEventListener('online', () => { renderCloudStatusUI(); pushToCloud(true); });
     window.addEventListener('offline', renderCloudStatusUI);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') pullFromCloud(true);
+      if (document.visibilityState === 'hidden') {
+        hiddenAtMs = Date.now();
+        clearTimeout(idleTimer);
+      } else if (document.visibilityState === 'visible') {
+        const awayMs = hiddenAtMs ? (Date.now() - hiddenAtMs) : 0;
+        const mins = Number(securityPrefs.autoLockMinutes) || 0;
+        if (pinRecord && el.pinLockOverlay.hidden) {
+          if (securityPrefs.lockOnReturn && awayMs >= 2000) {
+            lockApp();
+          } else if (mins > 0 && awayMs >= mins * 60 * 1000) {
+            lockApp('लंबे समय बाद लौटने पर कृपया PIN दर्ज करें।');
+          } else {
+            resetInactivityTimer();
+          }
+        }
+        pullFromCloud(true);
+      }
     });
 
     // बैकअप (JSON, WhatsApp शेयर, दोनों CSV, रीस्टोर प्रीव्यू, ऑटो स्नैपशॉट)
@@ -2590,6 +2692,7 @@
   }
 
   loadAllLocalData();
+  if (pinRecord) lockApp();
   syncInputsFromState();
   syncShopProfileInputs();
   bindEvents();
@@ -2602,9 +2705,11 @@
   renderBackupStatus();
   renderActivityLog();
   registerServiceWorker();
-  if (pinRecord) lockApp();
   refreshServerSyncStatus();
-  // ऐप खुलते ही यदि क्लाउड सिंक कनेक्टेड हो तो ताज़ा डेटा लाएं
+  if (pinRecord) {
+    // लॉक रहते हुए टाइमर बंद रहेगा, अनलॉक पर शुरू होगा
+  }
+  // ऐप खुलते ही यदि क्लाउड सिंक कनेक्टेड हो तो ताज़ा डेटा और PIN लाएं
   if (navigator.onLine && window.BakayaCloudSync && window.BakayaCloudSync.isConfigured(window.BakayaCloudSync.loadConfig())) {
     pullFromCloud(true);
   }
