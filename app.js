@@ -220,6 +220,7 @@
     toast: document.getElementById('toast')
   };
 
+  let serverSyncReady = null; // null = checking, true = Redis ready, false = not configured
   let shopProfile = { name: '', phone: '', address: '', updatedAt: '' };
   let deletedIdsMap = {};
   let isEditingShopProfile = false;
@@ -768,6 +769,7 @@
       syncShopProfileInputs();
       renderPinSettingsUI();
       renderCloudStatusUI();
+      refreshServerSyncStatus();
       renderAutoSnapshots();
       renderBackupStatus();
       renderActivityLog();
@@ -1821,13 +1823,26 @@
     document.body.style.overflow = '';
   }
 
+  async function refreshServerSyncStatus() {
+    if (!window.BakayaCloudSync || !window.BakayaCloudSync.checkServerStatus) return;
+    const status = await window.BakayaCloudSync.checkServerStatus();
+    if (!status.offline) {
+      serverSyncReady = Boolean(status.configured);
+      renderCloudStatusUI();
+    }
+  }
+
   function renderCloudStatusUI() {
     if (!window.BakayaCloudSync) return;
     const cfg = window.BakayaCloudSync.loadConfig();
     const ok = window.BakayaCloudSync.isConfigured(cfg);
     const online = navigator.onLine;
-    el.cloudShopCodeInput.value = cfg.shopCode || '';
-    el.cloudSecretInput.value = cfg.secret || '';
+    if (!el.cloudShopCodeInput.matches(':focus')) {
+      el.cloudShopCodeInput.value = cfg.shopCode || el.cloudShopCodeInput.value || '';
+    }
+    if (!el.cloudSecretInput.matches(':focus')) {
+      el.cloudSecretInput.value = cfg.secret || el.cloudSecretInput.value || '';
+    }
     el.pushCloudBtn.disabled = !ok;
     el.pullCloudBtn.disabled = !ok;
     el.disconnectCloudBtn.hidden = !ok;
@@ -1843,18 +1858,21 @@
       el.headerSyncPill.classList.add('is-online');
       el.headerSyncText.textContent = 'सिंक चालू';
     } else {
-      el.headerSyncText.textContent = 'लोकल';
+      el.headerSyncText.textContent = serverSyncReady ? 'सिंक तैयार' : 'लोकल';
     }
-    el.cloudStatusBadge.textContent = ok ? (online ? 'Vercel सिंक' : 'ऑफ़लाइन') : 'लोकल मोड';
-    el.cloudStatusBadge.classList.toggle('is-active', ok && online);
-    el.cloudInfoBanner.classList.toggle('is-connected', ok);
+    el.cloudStatusBadge.textContent = ok ? (online ? 'Vercel सिंक' : 'ऑफ़लाइन') : (serverSyncReady ? 'Redis तैयार' : 'लोकल मोड');
+    el.cloudStatusBadge.classList.toggle('is-active', (ok && online) || (!ok && serverSyncReady));
+    el.cloudInfoBanner.classList.toggle('is-connected', ok || Boolean(serverSyncReady));
     if (ok) {
       el.cloudInfoBanner.textContent = online
-        ? `Vercel क्लाउड से जुड़ा है (दुकान कोड: ${cfg.shopCode})। फोन और लैपटॉप दोनों का डेटा अपने आप मर्ज व सिंक होता है।`
+        ? `Vercel Redis से जुड़ा है (दुकान कोड: ${cfg.shopCode})। फोन और लैपटॉप दोनों का डेटा अपने आप मर्ज व सिंक होता है।`
         : 'इंटरनेट बंद है। डेटा डिवाइस में सुरक्षित है — इंटरनेट आते ही सिंक हो जाएगा।';
       el.cloudSyncMeta.textContent = cfg.lastSyncAt ? `अंतिम ऑनलाइन सिंक: ${formatTimeShort(cfg.lastSyncAt)}` : 'अभी पहला ऑनलाइन सिंक बाकी है।';
+    } else if (serverSyncReady) {
+      el.cloudInfoBanner.innerHTML = '<strong>Vercel Redis तैयार है!</strong> नीचे बस अपना <strong>दुकान कोड</strong> लिखें (जैसे: <code>ramshop-8472</code>) और <strong>ऑनलाइन जोड़ें व सिंक करें</strong> दबाएं।';
+      el.cloudSyncMeta.textContent = 'वही दुकान कोड लैपटॉप में डालने पर दोनों डिवाइस तुरंत जुड़ जाएंगे।';
     } else {
-      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक बंद है — डेटा केवल इसी डिवाइस में है। Vercel पर <strong>Upstash Redis / KV</strong> जोड़कर दुकान कोड डालें। चरण <strong>VERCEL_SETUP.md</strong> में हैं।';
+      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक बंद है — डेटा केवल इसी डिवाइस में है। Vercel पर <strong>Redis</strong> जोड़कर दुकान कोड डालें।';
       el.cloudSyncMeta.textContent = '';
     }
   }
@@ -2471,6 +2489,8 @@
     el.disconnectCloudBtn.addEventListener('click', () => {
       if (!window.BakayaCloudSync) return;
       window.BakayaCloudSync.clearConfig();
+      el.cloudShopCodeInput.value = '';
+      el.cloudSecretInput.value = '';
       renderCloudStatusUI();
       showToast('ऑनलाइन सिंक बंद किया गया।');
     });
@@ -2564,6 +2584,7 @@
   renderActivityLog();
   registerServiceWorker();
   if (pinRecord) lockApp();
+  refreshServerSyncStatus();
   // ऐप खुलते ही यदि क्लाउड सिंक कनेक्टेड हो तो ताज़ा डेटा लाएं
   if (navigator.onLine && window.BakayaCloudSync && window.BakayaCloudSync.isConfigured(window.BakayaCloudSync.loadConfig())) {
     pullFromCloud(true);
