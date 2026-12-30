@@ -182,15 +182,12 @@
     dismissSyncNoticeBtn: document.getElementById('dismissSyncNoticeBtn'),
     cloudStatusBadge: document.getElementById('cloudStatusBadge'),
     cloudInfoBanner: document.getElementById('cloudInfoBanner'),
-    cloudUrlInput: document.getElementById('cloudUrlInput'),
     cloudShopCodeInput: document.getElementById('cloudShopCodeInput'),
-    cloudKeyInput: document.getElementById('cloudKeyInput'),
+    cloudSecretInput: document.getElementById('cloudSecretInput'),
     cloudSyncMeta: document.getElementById('cloudSyncMeta'),
     connectCloudBtn: document.getElementById('connectCloudBtn'),
     pushCloudBtn: document.getElementById('pushCloudBtn'),
     pullCloudBtn: document.getElementById('pullCloudBtn'),
-    copySyncConfigBtn: document.getElementById('copySyncConfigBtn'),
-    pasteSyncConfigBtn: document.getElementById('pasteSyncConfigBtn'),
     disconnectCloudBtn: document.getElementById('disconnectCloudBtn'),
 
     // बैकअप व गतिविधि लॉग
@@ -1829,12 +1826,10 @@
     const cfg = window.BakayaCloudSync.loadConfig();
     const ok = window.BakayaCloudSync.isConfigured(cfg);
     const online = navigator.onLine;
-    el.cloudUrlInput.value = cfg.url || '';
     el.cloudShopCodeInput.value = cfg.shopCode || '';
-    el.cloudKeyInput.value = cfg.anonKey || '';
+    el.cloudSecretInput.value = cfg.secret || '';
     el.pushCloudBtn.disabled = !ok;
     el.pullCloudBtn.disabled = !ok;
-    el.copySyncConfigBtn.disabled = !ok;
     el.disconnectCloudBtn.hidden = !ok;
 
     const noticeDismissed = readJson(STORAGE_KEYS.syncNoticeDismissed, false);
@@ -1850,16 +1845,16 @@
     } else {
       el.headerSyncText.textContent = 'लोकल';
     }
-    el.cloudStatusBadge.textContent = ok ? (online ? 'कनेक्टेड' : 'ऑफ़लाइन') : 'लोकल मोड';
+    el.cloudStatusBadge.textContent = ok ? (online ? 'Vercel सिंक' : 'ऑफ़लाइन') : 'लोकल मोड';
     el.cloudStatusBadge.classList.toggle('is-active', ok && online);
     el.cloudInfoBanner.classList.toggle('is-connected', ok);
     if (ok) {
       el.cloudInfoBanner.textContent = online
-        ? `Supabase से जुड़ा है (दुकान कोड: ${cfg.shopCode})। फोन और लैपटॉप दोनों का डेटा अपने आप मर्ज व सिंक होता है।`
+        ? `Vercel क्लाउड से जुड़ा है (दुकान कोड: ${cfg.shopCode})। फोन और लैपटॉप दोनों का डेटा अपने आप मर्ज व सिंक होता है।`
         : 'इंटरनेट बंद है। डेटा डिवाइस में सुरक्षित है — इंटरनेट आते ही सिंक हो जाएगा।';
       el.cloudSyncMeta.textContent = cfg.lastSyncAt ? `अंतिम ऑनलाइन सिंक: ${formatTimeShort(cfg.lastSyncAt)}` : 'अभी पहला ऑनलाइन सिंक बाकी है।';
     } else {
-      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक कनेक्ट नहीं है — आपका डेटा केवल इसी डिवाइस में है, इसलिए दूसरे फोन या लैपटॉप पर नहीं दिखेगा। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए हैं।';
+      el.cloudInfoBanner.innerHTML = 'अभी ऑनलाइन सिंक बंद है — डेटा केवल इसी डिवाइस में है। Vercel पर <strong>Upstash Redis / KV</strong> जोड़कर दुकान कोड डालें। चरण <strong>VERCEL_SETUP.md</strong> में हैं।';
       el.cloudSyncMeta.textContent = '';
     }
   }
@@ -1877,7 +1872,7 @@
     const cfg = window.BakayaCloudSync.loadConfig();
     if (!window.BakayaCloudSync.isConfigured(cfg)) return;
     try {
-      el.cloudSyncMeta.textContent = 'दोनों डिवाइस का डेटा मर्ज व सिंक हो रहा है...';
+      el.cloudSyncMeta.textContent = 'Vercel क्लाउड से मर्ज व सिंक हो रहा है...';
       const res = await window.BakayaCloudSync.syncNow(cfg, {
         shopProfile,
         records: historyRecords,
@@ -1900,14 +1895,16 @@
         }
         renderHistory();
         renderReports();
+        renderBackupStatus();
         renderCloudStatusUI();
-        if (!silent) showToast('फोन व क्लाउड का डेटा सफलतापूर्वक सिंक हो गया!');
-      } else if (!silent) {
-        showToast(res.message || 'सिंक नहीं हो सका।');
+        if (!silent) showToast('फोन व लैपटॉप डेटा Vercel पर सिंक हो गया!');
+      } else {
+        el.cloudSyncMeta.textContent = res.message || 'सिंक नहीं हो सका।';
+        if (!silent) showToast(res.message || 'सिंक नहीं हो सका।');
       }
     } catch (_err) {
-      el.cloudSyncMeta.textContent = 'ऑनलाइन सिंक में समस्या आई — कृपया URL, Anon Key और टेबल जांचें।';
-      if (!silent) showToast('ऑनलाइन सिंक असफल रहा। कृपया सेटअप जांचें।');
+      el.cloudSyncMeta.textContent = 'Vercel सिंक में समस्या आई — कृपया स्टोरेज कनेक्शन जांचें।';
+      if (!silent) showToast('ऑनलाइन सिंक असफल रहा।');
     }
   }
 
@@ -1917,8 +1914,12 @@
     if (!window.BakayaCloudSync.isConfigured(cfg)) return;
     try {
       const res = await window.BakayaCloudSync.pull(cfg);
-      if (!res.ok || res.empty) {
-        if (!silent) showToast(res.empty ? 'क्लाउड में इस दुकान कोड का अभी कोई डेटा नहीं मिला।' : 'डेटा नहीं लाया जा सका।');
+      if (!res.ok) {
+        if (!silent) showToast(res.message || 'क्लाउड से डेटा नहीं लाया जा सका।');
+        return;
+      }
+      if (res.empty) {
+        if (!silent) showToast('क्लाउड में इस दुकान कोड का अभी कोई डेटा नहीं मिला।');
         return;
       }
       if (res.deletedIds && typeof res.deletedIds === 'object') {
@@ -2443,10 +2444,10 @@
       else { el.unlockPinError.textContent = 'गलत PIN — फिर कोशिश करें।'; el.unlockPinError.hidden = false; el.unlockPinInput.value = ''; }
     });
 
-    // क्लाउड सिंक व नोटिस पट्टी
+    // Vercel क्लाउड सिंक व नोटिस पट्टी
     el.goToSyncSetupBtn.addEventListener('click', () => {
       switchTab('settings');
-      setTimeout(() => el.cloudUrlInput.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+      setTimeout(() => el.cloudShopCodeInput.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
     });
     el.dismissSyncNoticeBtn.addEventListener('click', () => {
       writeJson(STORAGE_KEYS.syncNoticeDismissed, true);
@@ -2454,63 +2455,24 @@
     });
     el.connectCloudBtn.addEventListener('click', async () => {
       if (!window.BakayaCloudSync) return;
-      const url = el.cloudUrlInput.value.trim().replace(/\/+$/, '');
-      const anonKey = el.cloudKeyInput.value.trim();
-      const shopCode = el.cloudShopCodeInput.value.trim();
-      if (!/^https?:\/\/[a-z0-9.-]+/i.test(url) || anonKey.length <= 10 || shopCode.length < 2) {
-        showToast('सही Supabase URL, Anon Key और दुकान कोड दर्ज करें।'); return;
+      const shopCode = window.BakayaCloudSync.sanitizeShopCode(el.cloudShopCodeInput.value);
+      const secret = el.cloudSecretInput.value.trim();
+      if (shopCode.length < 3) {
+        showToast('कृपया कम से कम 3 अक्षरों का दुकान कोड लिखें (जैसे: ramshop-8472)।');
+        return;
       }
-      window.BakayaCloudSync.saveConfig({ provider: 'supabase', url, anonKey, shopCode, lastSyncAt: '' });
+      window.BakayaCloudSync.saveConfig({ provider: 'vercel', shopCode, secret, lastSyncAt: '' });
+      el.cloudShopCodeInput.value = shopCode;
       renderCloudStatusUI();
       await pushToCloud(false);
     });
     el.pushCloudBtn.addEventListener('click', () => pushToCloud(false));
     el.pullCloudBtn.addEventListener('click', () => pullFromCloud(false));
-    el.copySyncConfigBtn.addEventListener('click', async () => {
-      if (!window.BakayaCloudSync) return;
-      const cfg = window.BakayaCloudSync.loadConfig();
-      if (!window.BakayaCloudSync.isConfigured(cfg)) return;
-      const code = `RAMSHOP-SYNC:${btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, anonKey: cfg.anonKey, shopCode: cfg.shopCode }))))}`;
-      try {
-        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(code);
-        else {
-          const ta = document.createElement('textarea'); ta.value = code; ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-        }
-        showToast('सिंक कोड कॉपी हो गया — इसे दूसरे डिवाइस में पेस्ट करें।');
-      } catch (_err) { showToast('कॉपी नहीं हो सका।'); }
-    });
-    el.pasteSyncConfigBtn.addEventListener('click', async () => {
-      try {
-        const text = (navigator.clipboard && window.isSecureContext)
-          ? (await navigator.clipboard.readText()).trim()
-          : (window.prompt('दूसरे डिवाइस से कॉपी किया गया RAMSHOP-SYNC कोड यहाँ पेस्ट करें:') || '').trim();
-        if (!text.startsWith('RAMSHOP-SYNC:')) {
-          showToast('सही सिंक कोड नहीं मिला।'); return;
-        }
-        const raw = decodeURIComponent(escape(atob(text.replace('RAMSHOP-SYNC:', '').trim())));
-        const parsed = JSON.parse(raw);
-        if (!parsed.url || !parsed.anonKey || !parsed.shopCode) {
-          showToast('अधूरा सिंक कोड।'); return;
-        }
-        window.BakayaCloudSync.saveConfig({
-          provider: 'supabase',
-          url: String(parsed.url).trim().replace(/\/+$/, ''),
-          anonKey: String(parsed.anonKey).trim(),
-          shopCode: String(parsed.shopCode).trim(),
-          lastSyncAt: ''
-        });
-        renderCloudStatusUI();
-        await pushToCloud(false);
-      } catch (_err) {
-        showToast('सिंक कोड पढ़ा नहीं जा सका। कृपया मैन्युअली भरें।');
-      }
-    });
     el.disconnectCloudBtn.addEventListener('click', () => {
       if (!window.BakayaCloudSync) return;
       window.BakayaCloudSync.clearConfig();
       renderCloudStatusUI();
-      showToast('ऑनलाइन कनेक्शन हटाया गया।');
+      showToast('ऑनलाइन सिंक बंद किया गया।');
     });
     window.addEventListener('online', () => { renderCloudStatusUI(); pushToCloud(true); });
     window.addEventListener('offline', renderCloudStatusUI);

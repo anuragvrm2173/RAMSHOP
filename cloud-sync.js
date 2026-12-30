@@ -1,27 +1,35 @@
 /* =========================================================
-   मल्टी-डिवाइस ऑनलाइन क्लाउड सिंक एडाप्टर (Supabase REST API)
-   - Phone ↔ Laptop conflict-free merge (records + transactions + tombstones)
-   - जब तक URL और Anon Key दर्ज न हों, डेटा केवल स्थानीय डिवाइस में रहता है।
+   Vercel Serverless मल्टी-डिवाइस सिंक एडाप्टर (/api/sync)
+   - Zero Supabase! कोई लंबा URL या Anon Key नहीं भरना।
+   - बस एक "दुकान कोड" डालें (वैकल्पिक पासकोड के साथ) और
+     फोन ↔ लैपटॉप दोनों पर conflict-free सिंक चालू।
    ========================================================= */
 (() => {
   'use strict';
 
-  const CLOUD_CONFIG_KEY = 'bakaya_reminder_cloud_cfg_v1';
+  const CLOUD_CONFIG_KEY = 'bakaya_reminder_vercel_sync_v1';
+
+  function sanitizeShopCode(raw) {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 64);
+  }
 
   function loadConfig() {
     try {
       const raw = window.localStorage.getItem(CLOUD_CONFIG_KEY);
-      if (!raw) return { provider: 'none', url: '', anonKey: '', shopCode: '', lastSyncAt: '' };
-      const parsed = JSON.parse(raw);
+      if (!raw) return { provider: 'none', shopCode: '', secret: '', lastSyncAt: '' };
+      const p = JSON.parse(raw);
       return {
-        provider: parsed.provider === 'supabase' ? 'supabase' : 'none',
-        url: typeof parsed.url === 'string' ? parsed.url.trim().replace(/\/+$/, '') : '',
-        anonKey: typeof parsed.anonKey === 'string' ? parsed.anonKey.trim() : '',
-        shopCode: typeof parsed.shopCode === 'string' ? parsed.shopCode.trim() : '',
-        lastSyncAt: typeof parsed.lastSyncAt === 'string' ? parsed.lastSyncAt : ''
+        provider: p.provider === 'vercel' ? 'vercel' : 'none',
+        shopCode: sanitizeShopCode(p.shopCode),
+        secret: typeof p.secret === 'string' ? p.secret.trim() : '',
+        lastSyncAt: typeof p.lastSyncAt === 'string' ? p.lastSyncAt : ''
       };
     } catch (_err) {
-      return { provider: 'none', url: '', anonKey: '', shopCode: '', lastSyncAt: '' };
+      return { provider: 'none', shopCode: '', secret: '', lastSyncAt: '' };
     }
   }
 
@@ -32,37 +40,22 @@
   }
 
   function isConfigured(cfg) {
-    return Boolean(
-      cfg &&
-      cfg.provider === 'supabase' &&
-      /^https?:\/\/[a-z0-9.-]+/i.test(cfg.url) &&
-      cfg.anonKey.length > 10 &&
-      cfg.shopCode.length >= 2
-    );
+    return Boolean(cfg && cfg.provider === 'vercel' && cfg.shopCode && cfg.shopCode.length >= 3);
   }
 
-  function buildHeaders(cfg, extra) {
-    return Object.assign({
-      apikey: cfg.anonKey,
-      Authorization: `Bearer ${cfg.anonKey}`,
-      'Content-Type': 'application/json'
-    }, extra || {});
+  function buildHeaders(cfg) {
+    const h = { 'Content-Type': 'application/json' };
+    if (cfg && cfg.secret) h['X-Sync-Secret'] = cfg.secret;
+    return h;
   }
 
-  // दो डिवाइस के रिकॉर्ड्स को बिना डेटा खोए मर्ज करें (transactions + deletedIds सहित)
   function mergeTransactions(listA, listB) {
     const byId = new Map();
     [...(Array.isArray(listA) ? listA : []), ...(Array.isArray(listB) ? listB : [])].forEach((tx) => {
       if (!tx || !tx.id) return;
       const prev = byId.get(tx.id);
-      if (!prev) {
-        byId.set(tx.id, tx);
-      } else {
-        // reversed flag कभी भी false से true होने पर वापस न हटे
-        byId.set(tx.id, Object.assign({}, prev, tx, {
-          reversed: Boolean(prev.reversed || tx.reversed)
-        }));
-      }
+      if (!prev) byId.set(tx.id, tx);
+      else byId.set(tx.id, Object.assign({}, prev, tx, { reversed: Boolean(prev.reversed || tx.reversed) }));
     });
     return Array.from(byId.values())
       .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
@@ -71,168 +64,121 @@
   function mergeDeletedMap(mapA, mapB) {
     const out = Object.assign({}, mapA || {});
     Object.keys(mapB || {}).forEach((id) => {
-      if (!out[id] || String(mapB[id]) > String(out[id])) {
-        out[id] = mapB[id];
-      }
+      if (!out[id] || String(mapB[id]) > String(out[id])) out[id] = mapB[id];
     });
     return out;
   }
 
   function mergeRecordsConflictFree(localRecords, remoteRecords, deletedMap) {
     const byId = new Map();
-    const allLocal = Array.isArray(localRecords) ? localRecords : [];
-    const allRemote = Array.isArray(remoteRecords) ? remoteRecords : [];
-
     const absorb = (rec) => {
       if (!rec || !rec.id) return;
       const delAt = deletedMap && deletedMap[rec.id];
       if (delAt && String(delAt) >= String(rec.updatedAt || '')) return;
-
       const prev = byId.get(rec.id);
       if (!prev) {
-        byId.set(rec.id, Object.assign({}, rec, {
-          transactions: Array.isArray(rec.transactions) ? rec.transactions : []
-        }));
+        byId.set(rec.id, Object.assign({}, rec, { transactions: Array.isArray(rec.transactions) ? rec.transactions : [] }));
         return;
       }
-
-      const prevTs = String(prev.updatedAt || '');
-      const nextTs = String(rec.updatedAt || '');
-      const winner = nextTs >= prevTs ? rec : prev;
-      const mergedTx = mergeTransactions(prev.transactions, rec.transactions);
-      byId.set(rec.id, Object.assign({}, winner, { transactions: mergedTx }));
+      const winner = String(rec.updatedAt || '') >= String(prev.updatedAt || '') ? rec : prev;
+      byId.set(rec.id, Object.assign({}, winner, { transactions: mergeTransactions(prev.transactions, rec.transactions) }));
     };
-
-    allRemote.forEach(absorb);
-    allLocal.forEach(absorb);
-
-    return Array.from(byId.values())
-      .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    (Array.isArray(remoteRecords) ? remoteRecords : []).forEach(absorb);
+    (Array.isArray(localRecords) ? localRecords : []).forEach(absorb);
+    return Array.from(byId.values()).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   }
 
-  function mergeShopProfile(localProfile, remoteProfile) {
-    const lp = localProfile || {};
-    const rp = remoteProfile || {};
-    const lTs = String(lp.updatedAt || '');
-    const rTs = String(rp.updatedAt || '');
-    if (rTs > lTs) {
-      return {
-        name: rp.name || lp.name || '',
-        phone: rp.phone || lp.phone || '',
-        address: rp.address || lp.address || '',
-        updatedAt: rTs
-      };
+  async function checkServerStatus() {
+    if (!navigator.onLine) return { ok: false, configured: false, offline: true };
+    try {
+      const res = await fetch('./api/sync?status=1', { method: 'GET', cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return { ok: false, configured: false, unavailable: true };
+      const data = await res.json();
+      return { ok: Boolean(data.ok), configured: Boolean(data.configured), provider: data.provider || '' };
+    } catch (_err) {
+      return { ok: false, configured: false, unavailable: true };
     }
-    return {
-      name: lp.name || rp.name || '',
-      phone: lp.phone || rp.phone || '',
-      address: lp.address || rp.address || '',
-      updatedAt: lTs || rTs || new Date().toISOString()
-    };
   }
 
-  async function pullFromSupabase(cfg) {
+  async function pull(cfg) {
     if (!isConfigured(cfg)) return { ok: false, reason: 'not_configured' };
     if (!navigator.onLine) return { ok: false, reason: 'offline' };
 
-    const query = `shop_code=eq.${encodeURIComponent(cfg.shopCode)}&select=shop_profile,records,deleted_ids,pin_hash,updated_at`;
-    const res = await fetch(`${cfg.url}/rest/v1/bakaya_sync_store?${query}`, {
+    const res = await fetch(`./api/sync?shopCode=${encodeURIComponent(cfg.shopCode)}`, {
       method: 'GET',
-      headers: buildHeaders(cfg)
+      headers: buildHeaders(cfg),
+      cache: 'no-store'
     });
-
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { ok: false, reason: 'api_unavailable', message: 'Vercel API उपलब्ध नहीं है।' };
+    }
+    const data = await res.json();
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(errText || `HTTP ${res.status}`);
+      return { ok: false, status: res.status, configured: data.configured, message: data.message || `HTTP ${res.status}` };
     }
-
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length === 0) {
-      return { ok: true, empty: true };
-    }
-    const row = rows[0];
     return {
       ok: true,
-      empty: false,
-      shopProfile: row.shop_profile || null,
-      records: Array.isArray(row.records) ? row.records : [],
-      deletedIds: (row.deleted_ids && typeof row.deleted_ids === 'object') ? row.deleted_ids : {},
-      pinHash: row.pin_hash || null,
-      updatedAt: row.updated_at || ''
+      empty: Boolean(data.empty),
+      shopProfile: data.shopProfile || null,
+      records: Array.isArray(data.records) ? data.records : [],
+      deletedIds: (data.deletedIds && typeof data.deletedIds === 'object') ? data.deletedIds : {},
+      pinHash: data.pinHash || null,
+      updatedAt: data.updatedAt || ''
     };
   }
 
-  // सुरक्षित मल्टी-डिवाइस सिंक: पहले क्लाउड से pull -> merge -> फिर push
   async function syncNow(cfg, localPayload) {
-    if (!isConfigured(cfg)) {
-      return { ok: false, reason: 'not_configured', message: 'ऑनलाइन सिंक अभी सेट नहीं है।' };
-    }
-    if (!navigator.onLine) {
-      return { ok: false, reason: 'offline', message: 'इंटरनेट बंद है — डेटा डिवाइस में सुरक्षित है।' };
-    }
+    if (!isConfigured(cfg)) return { ok: false, reason: 'not_configured', message: 'कृपया कम से कम 3 अक्षरों का दुकान कोड दर्ज करें।' };
+    if (!navigator.onLine) return { ok: false, reason: 'offline', message: 'इंटरनेट बंद है — डेटा डिवाइस में सुरक्षित है।' };
 
-    let remote = { empty: true, records: [], shopProfile: null, deletedIds: {} };
-    try {
-      const pulled = await pullFromSupabase(cfg);
-      if (pulled.ok && !pulled.empty) {
-        remote = pulled;
-      }
-    } catch (_err) {
-      // यदि पहली बार या नेटवर्क में अस्थायी त्रुटि हो तो आगे स्पष्ट एरर दें
-      throw _err;
-    }
-
-    const mergedDeleted = mergeDeletedMap(localPayload.deletedIds, remote.deletedIds);
-    const mergedRecords = mergeRecordsConflictFree(localPayload.records, remote.records, mergedDeleted);
-    const mergedShop = mergeShopProfile(localPayload.shopProfile, remote.shopProfile);
-
-    const endpoint = `${cfg.url}/rest/v1/bakaya_sync_store`;
-    const body = {
-      shop_code: cfg.shopCode,
-      pin_hash: localPayload.pinHash || remote.pinHash || null,
-      shop_profile: mergedShop,
-      records: mergedRecords,
-      deleted_ids: mergedDeleted,
-      updated_at: new Date().toISOString()
-    };
-
-    const res = await fetch(`${endpoint}?on_conflict=shop_code`, {
+    const res = await fetch('./api/sync', {
       method: 'POST',
-      headers: buildHeaders(cfg, { Prefer: 'resolution=merge-duplicates,return=representation' }),
-      body: JSON.stringify(body)
+      headers: buildHeaders(cfg),
+      body: JSON.stringify({
+        shopCode: cfg.shopCode,
+        shopProfile: localPayload.shopProfile || {},
+        records: Array.isArray(localPayload.records) ? localPayload.records : [],
+        deletedIds: localPayload.deletedIds || {},
+        pinHash: localPayload.pinHash || null
+      })
     });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(errText || `HTTP ${res.status}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { ok: false, reason: 'api_unavailable', message: 'यह वेबसाइट अभी Vercel सर्वर पर खुली नहीं है।' };
+    }
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      return { ok: false, status: res.status, configured: data.configured, message: data.message || 'सिंक असफल रहा।' };
     }
 
-    const nowIso = new Date().toISOString();
-    const updatedCfg = Object.assign({}, cfg, { lastSyncAt: nowIso });
+    const updatedCfg = Object.assign({}, cfg, { lastSyncAt: data.updatedAt || new Date().toISOString() });
     saveConfig(updatedCfg);
-
     return {
       ok: true,
-      lastSyncAt: nowIso,
+      lastSyncAt: updatedCfg.lastSyncAt,
       config: updatedCfg,
-      shopProfile: mergedShop,
-      records: mergedRecords,
-      deletedIds: mergedDeleted
+      shopProfile: data.shopProfile || null,
+      records: Array.isArray(data.records) ? data.records : [],
+      deletedIds: (data.deletedIds && typeof data.deletedIds === 'object') ? data.deletedIds : {}
     };
   }
 
   window.BakayaCloudSync = {
+    sanitizeShopCode,
     loadConfig,
     saveConfig,
     clearConfig() {
-      const empty = { provider: 'none', url: '', anonKey: '', shopCode: '', lastSyncAt: '' };
+      const empty = { provider: 'none', shopCode: '', secret: '', lastSyncAt: '' };
       saveConfig(empty);
       return empty;
     },
     isConfigured,
+    checkServerStatus,
     mergeRecordsConflictFree,
     mergeDeletedMap,
-    pull: pullFromSupabase,
+    pull,
     push: syncNow,
     syncNow
   };
