@@ -689,27 +689,44 @@
           </div>
         </section>
 
-        <!-- बैकअप और रीस्टोर (JSON, CSV और ऑटो दैनिक बैकअप) -->
+        <!-- बैकअप और रीस्टोर (JSON, WhatsApp शेयर, CSV और ऑटो दैनिक बैकअप) -->
         <section class="card card-full-span" aria-labelledby="backup-heading">
           <div class="card-header">
             <div class="card-title-group">
               <h2 id="backup-heading">सुरक्षित बैकअप और रीस्टोर</h2>
-              <p class="card-subtitle">दुकान के सभी ग्राहक और लेनदेन का बैकअप JSON या Excel CSV में रखें।</p>
+              <p class="card-subtitle">अपने ग्राहक, खाता बही और सभी लेनदेन को सुरक्षित रखें या दूसरे फोन में ले जाएं।</p>
             </div>
             <span class="pill-tag is-active" id="autoBackupBadge">ऑटो बैकअप चालू</span>
           </div>
 
+          <div class="backup-status-bar" id="backupStatusBar" role="status">
+            <span id="lastBackupText">अंतिम डाउनलोड बैकअप: अभी तक नहीं लिया गया</span>
+            <span class="backup-counts" id="backupCountsText">0 ग्राहक • 0 लेनदेन</span>
+          </div>
+
           <div class="btn-row">
             <button type="button" class="settings-primary-btn" id="exportBackupBtn">JSON बैकअप डाउनलोड</button>
-            <button type="button" class="settings-secondary-btn" id="exportCsvBtn">CSV (Excel) डाउनलोड</button>
+            <button type="button" class="settings-secondary-btn" id="shareBackupBtn">WhatsApp / Drive पर भेजें</button>
+            <button type="button" class="settings-secondary-btn" id="exportCsvBtn">ग्राहक CSV (Excel)</button>
+            <button type="button" class="settings-secondary-btn" id="exportTxCsvBtn">सभी लेनदेन CSV</button>
             <label class="settings-secondary-btn file-btn-label" for="importBackupInput">
               JSON रीस्टोर करें
               <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
             </label>
           </div>
 
+          <!-- रीस्टोर प्रीव्यू और पुष्टि बॉक्स -->
+          <div class="restore-preview-box" id="restorePreviewBox" hidden>
+            <p class="restore-preview-text" id="restorePreviewText"></p>
+            <div class="reset-confirm-actions">
+              <button type="button" class="btn-chip btn-chip-danger" id="confirmRestoreMergeBtn">मिलाकर जोड़ें (सुरक्षित)</button>
+              <button type="button" class="btn-chip" id="confirmRestoreReplaceBtn">पूरा डेटा बदलें</button>
+              <button type="button" class="btn-chip btn-chip-ghost" id="cancelRestoreBtn">रद्द करें</button>
+            </div>
+          </div>
+
           <div class="auto-snapshots-wrap" id="autoSnapshotsWrap">
-            <span class="auto-snapshots-title">डिवाइस में सेव हुए पिछले ऑटो बैकअप (अधिकतम 5 दिन)</span>
+            <span class="auto-snapshots-title">डिवाइस में सेव हुए पिछले ऑटो बैकअप (अधिकतम 7 दिन)</span>
             <div class="auto-snapshots-list" id="autoSnapshotsList"></div>
           </div>
         </section>

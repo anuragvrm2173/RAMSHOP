@@ -8,7 +8,8 @@
     refSeq: 'bakaya_reminder_ref_seq_v1',
     pin: 'bakaya_reminder_pin_v1',
     activity: 'bakaya_reminder_activity_v1',
-    snapshots: 'bakaya_reminder_auto_backups_v1'
+    snapshots: 'bakaya_reminder_auto_backups_v1',
+    lastBackup: 'bakaya_reminder_last_backup_v1'
   };
 
   const DEVANAGARI_DIGITS = '०१२३४५६७८९';
@@ -186,9 +187,19 @@
     disconnectCloudBtn: document.getElementById('disconnectCloudBtn'),
 
     // बैकअप व गतिविधि लॉग
+    backupStatusBar: document.getElementById('backupStatusBar'),
+    lastBackupText: document.getElementById('lastBackupText'),
+    backupCountsText: document.getElementById('backupCountsText'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
+    shareBackupBtn: document.getElementById('shareBackupBtn'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
+    exportTxCsvBtn: document.getElementById('exportTxCsvBtn'),
     importBackupInput: document.getElementById('importBackupInput'),
+    restorePreviewBox: document.getElementById('restorePreviewBox'),
+    restorePreviewText: document.getElementById('restorePreviewText'),
+    confirmRestoreMergeBtn: document.getElementById('confirmRestoreMergeBtn'),
+    confirmRestoreReplaceBtn: document.getElementById('confirmRestoreReplaceBtn'),
+    cancelRestoreBtn: document.getElementById('cancelRestoreBtn'),
     autoSnapshotsList: document.getElementById('autoSnapshotsList'),
     activityLogList: document.getElementById('activityLogList'),
     activityLogEmpty: document.getElementById('activityLogEmpty'),
@@ -216,6 +227,7 @@
   let reminderTone = 'polite';
   let historyRecords = [];
   let activityLogs = [];
+  let pendingRestorePayload = null;
   let historyFilter = 'all';
   let historySearchQuery = '';
   let confirmDeleteId = null;
@@ -539,6 +551,35 @@
     `).join('');
   }
 
+  function countTotalTransactions(records) {
+    return (Array.isArray(records) ? records : []).reduce(
+      (sum, r) => sum + (Array.isArray(r.transactions) ? r.transactions.length : 0),
+      0
+    );
+  }
+
+  function renderBackupStatus() {
+    const txCount = countTotalTransactions(historyRecords);
+    el.backupCountsText.textContent = `${historyRecords.length} ग्राहक • ${txCount} लेनदेन`;
+
+    const lastIso = readJson(STORAGE_KEYS.lastBackup, '');
+    if (!lastIso) {
+      el.backupStatusBar.classList.remove('is-fresh');
+      el.lastBackupText.textContent = 'अंतिम बैकअप: अभी तक डाउनलोड नहीं हुआ';
+      return;
+    }
+
+    const formatted = formatTimeShort(lastIso);
+    const ageDays = (Date.now() - new Date(lastIso).getTime()) / (1000 * 60 * 60 * 24);
+    if (ageDays <= 3) {
+      el.backupStatusBar.classList.add('is-fresh');
+      el.lastBackupText.textContent = `अंतिम बैकअप: ${formatted}`;
+    } else {
+      el.backupStatusBar.classList.remove('is-fresh');
+      el.lastBackupText.textContent = `अंतिम बैकअप: ${formatted} (नया बैकअप लें)`;
+    }
+  }
+
   function saveAutoDailySnapshot() {
     if (!historyRecords.length && !shopProfile.name) return;
     const today = getTodayLocalISO();
@@ -548,15 +589,18 @@
       date: today,
       savedAt: new Date().toISOString(),
       count: historyRecords.length,
+      txCount: countTotalTransactions(historyRecords),
       shopProfile,
-      records: historyRecords
+      records: historyRecords,
+      refSeq: readJson(STORAGE_KEYS.refSeq, {})
     };
     const idx = snapshots.findIndex((s) => s.date === today);
     if (idx >= 0) snapshots[idx] = entry;
     else snapshots.unshift(entry);
-    const trimmed = snapshots.slice(0, 5);
+    const trimmed = snapshots.slice(0, 7);
     writeJson(STORAGE_KEYS.snapshots, trimmed);
     renderAutoSnapshots();
+    renderBackupStatus();
   }
 
   function renderAutoSnapshots() {
@@ -568,8 +612,11 @@
     }
     el.autoSnapshotsList.innerHTML = snapshots.map((s) => `
       <div class="snapshot-row">
-        <span><strong>${escapeHtml(formatDateDDMMYYYY(s.date))}</strong> • ${Number(s.count) || 0} ग्राहक</span>
-        <button type="button" class="btn-chip" data-restore-date="${escapeHtml(s.date)}">रीस्टोर करें</button>
+        <span><strong>${escapeHtml(formatDateDDMMYYYY(s.date))}</strong> • ${Number(s.count) || 0} ग्राहक • ${Number(s.txCount) || countTotalTransactions(s.records)} लेनदेन</span>
+        <span class="snapshot-actions">
+          <button type="button" class="btn-chip" data-download-snapshot="${escapeHtml(s.date)}">डाउनलोड</button>
+          <button type="button" class="btn-chip btn-chip-danger" data-restore-date="${escapeHtml(s.date)}">रीस्टोर</button>
+        </span>
       </div>
     `).join('');
   }
@@ -712,6 +759,7 @@
       renderPinSettingsUI();
       renderCloudStatusUI();
       renderAutoSnapshots();
+      renderBackupStatus();
       renderActivityLog();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1875,18 +1923,64 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  function handleExportJsonBackup() {
-    const payload = {
+  function buildBackupObject() {
+    return {
       app: 'bakaya-reminder-khata',
-      version: 4,
+      version: 5,
       exportedAt: new Date().toISOString(),
       shopProfile,
+      refSeq: readJson(STORAGE_KEYS.refSeq, {}),
       records: historyRecords,
       activityLogs
     };
-    downloadFileBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `bakaya-khata-backup-${getTodayLocalISO()}.json`);
-    logActivity('JSON बैकअप डाउनलोड किया गया।');
+  }
+
+  function markBackupCompleted(channelLabel) {
+    writeJson(STORAGE_KEYS.lastBackup, new Date().toISOString());
+    renderBackupStatus();
+    logActivity(`${channelLabel} लिया गया (${historyRecords.length} ग्राहक)`);
+  }
+
+  function handleExportJsonBackup() {
+    const payload = buildBackupObject();
+    const filename = `bakaya-khata-backup-${getTodayLocalISO()}.json`;
+    downloadFileBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), filename);
+    markBackupCompleted('JSON बैकअप डाउनलोड');
     showToast('JSON बैकअप डाउनलोड हो गया।');
+  }
+
+  async function handleShareJsonBackup() {
+    const payload = buildBackupObject();
+    const filename = `bakaya-khata-backup-${getTodayLocalISO()}.json`;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    let file = null;
+    try {
+      file = new File([blob], filename, { type: 'application/json' });
+    } catch (_err) {
+      file = null;
+    }
+
+    if (file && navigator.share && navigator.canShare) {
+      try {
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'बकाया रिमाइंडर बैकअप',
+            text: `बकाया रिमाइंडर बैकअप (${formatDateDDMMYYYY(getTodayLocalISO())}) — ${historyRecords.length} ग्राहक`
+          });
+          markBackupCompleted('WhatsApp/Drive बैकअप शेयर');
+          showToast('बैकअप शेयर किया जा रहा है।');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // यदि ब्राउज़र फाइल शेयर सपोर्ट नहीं करता तो सीधे डाउनलोड करके बताएं
+    downloadFileBlob(blob, filename);
+    markBackupCompleted('JSON बैकअप डाउनलोड');
+    showToast('बैकअप फाइल डाउनलोड हो गई — इसे WhatsApp या Google Drive में सेव करें।');
   }
 
   function csvCell(v) {
@@ -1914,9 +2008,40 @@
       ].map(csvCell).join(','));
     });
     const bom = '\uFEFF';
-    downloadFileBlob(new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `bakaya-khata-${getTodayLocalISO()}.csv`);
-    logActivity('CSV (Excel) रिपोर्ट डाउनलोड की गई।');
-    showToast('CSV फाइल डाउनलोड हो गई।');
+    downloadFileBlob(new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `bakaya-grahak-${getTodayLocalISO()}.csv`);
+    logActivity('ग्राहक CSV (Excel) डाउनलोड की गई।');
+    showToast('ग्राहक CSV फाइल डाउनलोड हो गई।');
+  }
+
+  function handleExportTransactionsCsv() {
+    const headers = ['दिनांक', 'खाता क्र.', 'रसीद क्र.', 'ग्राहक का नाम', 'मोबाइल नंबर', 'प्रकार', 'सोना (ग्राम)', 'चांदी (ग्राम)', 'नकद (रुपये)', 'भाव / कीमत', 'टिप्पणी', 'स्थिति', 'बाद में शेष'];
+    const lines = [headers.map(csvCell).join(',')];
+    historyRecords.forEach((r) => {
+      (r.transactions || []).forEach((tx) => {
+        const typeLabel = tx.type === 'deposit'
+          ? (tx.isAdvance ? 'एडवांस जमा' : 'जमा प्राप्त')
+          : (tx.type === 'reverse' ? 'सुधार / रिवर्स' : (tx.type === 'update' ? 'अपडेट' : 'नया बकाया'));
+        lines.push([
+          formatDateDDMMYYYY(tx.date),
+          r.refNo || '',
+          tx.receiptNo || '',
+          r.customerName || '',
+          r.mobileNumber || '',
+          typeLabel,
+          tx.gold || 0,
+          tx.silver || 0,
+          tx.cash || 0,
+          tx.rateText || '',
+          tx.note || '',
+          tx.reversed ? 'रिवर्स हो चुका' : 'सक्रिय',
+          tx.balanceAfter ? formatBalancePlainText(tx.balanceAfter) : ''
+        ].map(csvCell).join(','));
+      });
+    });
+    const bom = '\uFEFF';
+    downloadFileBlob(new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `bakaya-len-den-${getTodayLocalISO()}.csv`);
+    logActivity('सभी लेनदेन CSV डाउनलोड की गई।');
+    showToast('सभी लेनदेन CSV डाउनलोड हो गई।');
   }
 
   function handleImportJsonBackup(file) {
@@ -1925,27 +2050,87 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (!parsed || !Array.isArray(parsed.records)) {
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.records)) {
           showToast('सही बैकअप JSON फाइल चुनें।');
           return;
         }
-        if (parsed.shopProfile) {
-          shopProfile = Object.assign({}, shopProfile, parsed.shopProfile);
-          saveShopProfileLocal(true);
-        }
-        mergeRecords(parsed.records);
-        saveHistoryLocal();
-        logActivity(`बैकअप रीस्टोर: ${parsed.records.length} ग्राहक`);
-        renderHistory();
-        renderReports();
-        showToast(`${parsed.records.length} ग्राहक बैकअप से जोड़े/अपडेट हुए।`);
+        pendingRestorePayload = parsed;
+        const txCount = countTotalTransactions(parsed.records);
+        const dt = parsed.exportedAt ? formatTimeShort(parsed.exportedAt) : 'अज्ञात दिनांक';
+        el.restorePreviewText.textContent = `फाइल मिली: ${parsed.records.length} ग्राहक • ${txCount} लेनदेन (बैकअप दिनांक: ${dt})। आप कैसे रीस्टोर करना चाहते हैं?`;
+        el.restorePreviewBox.hidden = false;
       } catch (_err) {
+        pendingRestorePayload = null;
         showToast('बैकअप फाइल पढ़ी नहीं जा सकी।');
       } finally {
         el.importBackupInput.value = '';
       }
     };
     reader.readAsText(file);
+  }
+
+  function applyRestorePayload(mode) {
+    const parsed = pendingRestorePayload;
+    if (!parsed || !Array.isArray(parsed.records)) return;
+
+    const normalizedIncoming = parsed.records.map((r) => Object.assign({}, r, {
+      transactions: Array.isArray(r.transactions) ? r.transactions : []
+    }));
+
+    if (mode === 'replace') {
+      historyRecords = normalizedIncoming;
+      if (parsed.shopProfile && typeof parsed.shopProfile === 'object') {
+        shopProfile = {
+          name: typeof parsed.shopProfile.name === 'string' ? parsed.shopProfile.name : '',
+          phone: typeof parsed.shopProfile.phone === 'string' ? parsed.shopProfile.phone : '',
+          address: typeof parsed.shopProfile.address === 'string' ? parsed.shopProfile.address : ''
+        };
+        saveShopProfileLocal(true);
+      }
+      if (parsed.refSeq && typeof parsed.refSeq === 'object') {
+        writeJson(STORAGE_KEYS.refSeq, parsed.refSeq);
+      }
+      if (Array.isArray(parsed.activityLogs)) {
+        activityLogs = parsed.activityLogs.slice(0, 60);
+        writeJson(STORAGE_KEYS.activity, activityLogs);
+      }
+    } else {
+      if (parsed.shopProfile && typeof parsed.shopProfile === 'object') {
+        shopProfile = {
+          name: shopProfile.name || (typeof parsed.shopProfile.name === 'string' ? parsed.shopProfile.name : ''),
+          phone: shopProfile.phone || (typeof parsed.shopProfile.phone === 'string' ? parsed.shopProfile.phone : ''),
+          address: shopProfile.address || (typeof parsed.shopProfile.address === 'string' ? parsed.shopProfile.address : '')
+        };
+        saveShopProfileLocal(true);
+      }
+      mergeRecords(normalizedIncoming);
+      if (parsed.refSeq && typeof parsed.refSeq === 'object') {
+        const curSeq = readJson(STORAGE_KEYS.refSeq, {});
+        Object.keys(parsed.refSeq).forEach((k) => {
+          curSeq[k] = Math.max(Number(curSeq[k]) || 0, Number(parsed.refSeq[k]) || 0);
+        });
+        writeJson(STORAGE_KEYS.refSeq, curSeq);
+      }
+      if (Array.isArray(parsed.activityLogs)) {
+        const seen = new Set(activityLogs.map((l) => l.id));
+        parsed.activityLogs.forEach((l) => {
+          if (l && l.id && !seen.has(l.id)) activityLogs.push(l);
+        });
+        activityLogs.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+        activityLogs = activityLogs.slice(0, 60);
+        writeJson(STORAGE_KEYS.activity, activityLogs);
+      }
+    }
+
+    pendingRestorePayload = null;
+    el.restorePreviewBox.hidden = true;
+    saveHistoryLocal();
+    logActivity(`बैकअप रीस्टोर (${mode === 'replace' ? 'पूरा बदलें' : 'मिलाकर जोड़ें'}): ${normalizedIncoming.length} ग्राहक`);
+    renderHistory();
+    renderReports();
+    renderBackupStatus();
+    renderActivityLog();
+    showToast(mode === 'replace' ? 'पूरा डेटा बैकअप से बदल दिया गया।' : 'बैकअप का डेटा सुरक्षित रूप से मिलाया गया।');
   }
 
   // =========================================================
@@ -2225,22 +2410,52 @@
     window.addEventListener('online', () => { renderCloudStatusUI(); scheduleCloudPush(); });
     window.addEventListener('offline', renderCloudStatusUI);
 
-    // बैकअप (JSON, CSV, ऑटो स्नैपशॉट रीस्टोर)
+    // बैकअप (JSON, WhatsApp शेयर, दोनों CSV, रीस्टोर प्रीव्यू, ऑटो स्नैपशॉट)
     el.exportBackupBtn.addEventListener('click', handleExportJsonBackup);
+    el.shareBackupBtn.addEventListener('click', handleShareJsonBackup);
     el.exportCsvBtn.addEventListener('click', handleExportCsvBackup);
+    el.exportTxCsvBtn.addEventListener('click', handleExportTransactionsCsv);
     el.importBackupInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) handleImportJsonBackup(e.target.files[0]); });
+    el.confirmRestoreMergeBtn.addEventListener('click', () => applyRestorePayload('merge'));
+    el.confirmRestoreReplaceBtn.addEventListener('click', () => applyRestorePayload('replace'));
+    el.cancelRestoreBtn.addEventListener('click', () => {
+      pendingRestorePayload = null;
+      el.restorePreviewBox.hidden = true;
+    });
     el.autoSnapshotsList.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-restore-date]');
-      if (!btn) return;
+      const dlBtn = e.target.closest('button[data-download-snapshot]');
+      const rsBtn = e.target.closest('button[data-restore-date]');
       const list = readJson(STORAGE_KEYS.snapshots, []);
-      const snap = Array.isArray(list) ? list.find((s) => s.date === btn.dataset.restoreDate) : null;
+      if (dlBtn) {
+        const snap = Array.isArray(list) ? list.find((s) => s.date === dlBtn.dataset.downloadSnapshot) : null;
+        if (!snap) return;
+        const payload = {
+          app: 'bakaya-reminder-khata',
+          version: 5,
+          exportedAt: snap.savedAt || new Date().toISOString(),
+          shopProfile: snap.shopProfile || shopProfile,
+          refSeq: snap.refSeq || {},
+          records: snap.records || [],
+          activityLogs
+        };
+        downloadFileBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `bakaya-auto-${snap.date}.json`);
+        markBackupCompleted(`ऑटो बैकअप डाउनलोड (${formatDateDDMMYYYY(snap.date)})`);
+        showToast('ऑटो बैकअप फाइल डाउनलोड हो गई।');
+        return;
+      }
+      if (!rsBtn) return;
+      const snap = Array.isArray(list) ? list.find((s) => s.date === rsBtn.dataset.restoreDate) : null;
       if (!snap || !Array.isArray(snap.records)) return;
-      mergeRecords(snap.records);
-      if (snap.shopProfile) { shopProfile = Object.assign({}, shopProfile, snap.shopProfile); writeJson(STORAGE_KEYS.shopProfile, shopProfile); syncShopProfileInputs(); }
-      writeJson(STORAGE_KEYS.history, historyRecords);
-      logActivity(`ऑटो बैकअप रीस्टोर: ${formatDateDDMMYYYY(snap.date)}`);
-      renderHistory(); renderReports();
-      showToast(`${formatDateDDMMYYYY(snap.date)} का बैकअप रीस्टोर हुआ।`);
+      pendingRestorePayload = {
+        exportedAt: snap.savedAt || '',
+        shopProfile: snap.shopProfile || {},
+        refSeq: snap.refSeq || {},
+        records: snap.records
+      };
+      const txCount = countTotalTransactions(snap.records);
+      el.restorePreviewText.textContent = `ऑटो बैकअप (${formatDateDDMMYYYY(snap.date)}): ${snap.records.length} ग्राहक • ${txCount} लेनदेन। आप कैसे रीस्टोर करना चाहते हैं?`;
+      el.restorePreviewBox.hidden = false;
+      el.restorePreviewBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
     // PDF मोडल
@@ -2275,6 +2490,7 @@
   renderPinSettingsUI();
   renderCloudStatusUI();
   renderAutoSnapshots();
+  renderBackupStatus();
   renderActivityLog();
   registerServiceWorker();
   if (pinRecord) lockApp();

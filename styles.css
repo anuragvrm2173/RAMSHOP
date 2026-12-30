@@ -2311,6 +2311,59 @@ textarea:focus {
   color: var(--brown-muted);
 }
 
+.backup-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #FFF6E3;
+  border: 1px solid #E6C87E;
+  color: #784D09;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.backup-status-bar.is-fresh {
+  background: var(--success-soft);
+  border-color: #A2D5B6;
+  color: var(--success-text);
+}
+
+.backup-counts {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.restore-preview-box {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: #FFF8EC;
+  border: 1.5px solid #D9B45A;
+}
+
+.restore-preview-text {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--brown-dark);
+  line-height: 1.45;
+}
+
+.snapshot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .auto-snapshots-wrap {
   margin-top: 14px;
   display: flex;
