@@ -63,6 +63,12 @@
         <span>ग्राहक सूची</span>
         <span class="tab-badge" id="desktopPendingBadge" hidden>0</span>
       </button>
+      <button type="button" class="tab-btn" data-tab="reports" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 19V11M12 19V5M19 19v-8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>आज / माह हिसाब</span>
+      </button>
       <button type="button" class="tab-btn" data-tab="settings" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M4 10l2-5h12l2 5M5 10v9h14v-9M9 19v-5h6v5" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
@@ -335,6 +341,13 @@
               </button>
             </div>
 
+            <div class="tone-bar" role="group" aria-label="रिमाइंडर संदेश का लहजा">
+              <span class="tone-label">संदेश का लहजा:</span>
+              <button type="button" class="tone-pill is-active" data-tone="polite">विनम्र</button>
+              <button type="button" class="tone-pill" data-tone="normal">सामान्य</button>
+              <button type="button" class="tone-pill" data-tone="final">अंतिम</button>
+            </div>
+
             <div class="message-bubble-wrap">
               <div class="message-bubble" id="messagePreview" role="region" aria-live="polite" aria-label="रिमाइंडर मैसेज प्रीव्यू">
                 <p class="message-empty-state" id="messageEmptyState">
@@ -461,7 +474,8 @@
 
           <div class="filter-pills" role="group" aria-label="स्थिति फिल्टर">
             <button type="button" class="filter-pill is-active" data-filter="all">सभी</button>
-            <button type="button" class="filter-pill" data-filter="pending">बाकी</button>
+            <button type="button" class="filter-pill" data-filter="pending">बाकी (पुराने पहले)</button>
+            <button type="button" class="filter-pill" data-filter="advance">एडवांस</button>
             <button type="button" class="filter-pill" data-filter="paid">जमा हो गया</button>
           </div>
         </div>
@@ -475,7 +489,81 @@
     </div>
 
     <!-- =====================================================
-         टैब 3: दुकान प्रोफाइल, PIN लॉक व ऑनलाइन सिंक
+         टैब 3: आज का हिसाब और महीने की रिपोर्ट
+         ===================================================== -->
+    <div class="tab-panel" id="tabReports" data-panel="reports" hidden>
+      <div class="reports-grid">
+        <section class="card" aria-labelledby="today-report-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="today-report-heading">आज का हिसाब</h2>
+              <p class="card-subtitle" id="todayReportDateLabel">आज की कुल जमा व नया बकाया रिपोर्ट</p>
+            </div>
+            <span class="pill-tag is-active" id="todayPayersBadge">0 भुगतान</span>
+          </div>
+
+          <div class="summary-strip">
+            <div class="summary-box summary-box-green">
+              <span class="summary-label">नकद जमा</span>
+              <strong class="summary-value" id="todayCashIn">₹ 0</strong>
+            </div>
+            <div class="summary-box summary-box-green">
+              <span class="summary-label">सोना जमा</span>
+              <strong class="summary-value" id="todayGoldIn">0 ग्राम</strong>
+            </div>
+            <div class="summary-box summary-box-green">
+              <span class="summary-label">चांदी जमा</span>
+              <strong class="summary-value" id="todaySilverIn">0 ग्राम</strong>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">आज नया बकाया</span>
+              <strong class="summary-value" id="todayNewCash">₹ 0</strong>
+            </div>
+          </div>
+
+          <div class="report-sub-row" id="todayNewMetalLine"></div>
+
+          <h3 class="ledger-heading report-list-heading">आज के लेनदेन</h3>
+          <div class="ledger-list" id="todayTxList"></div>
+          <p class="ledger-empty" id="todayTxEmpty" hidden>आज अभी तक कोई जमा या नया बकाया दर्ज नहीं हुआ है।</p>
+        </section>
+
+        <section class="card" aria-labelledby="monthly-report-heading">
+          <div class="card-header month-header">
+            <div class="card-title-group">
+              <h2 id="monthly-report-heading">महीने की रिपोर्ट</h2>
+              <p class="card-subtitle">कुल नया बकाया, कुल जमा और वर्तमान स्थिति देखें।</p>
+            </div>
+            <input type="month" id="reportMonthInput" class="month-picker" aria-label="महीना चुनें">
+          </div>
+
+          <div class="report-block">
+            <span class="report-block-title">इस माह का कुल नया बकाया</span>
+            <div class="history-due-pills" id="monthAddedPills"></div>
+          </div>
+
+          <div class="report-block report-block-green">
+            <span class="report-block-title">इस माह की कुल जमा / एडवांस</span>
+            <div class="history-due-pills" id="monthDepositedPills"></div>
+          </div>
+
+          <div class="report-block report-block-gold">
+            <span class="report-block-title">वर्तमान कुल बाकी (सभी ग्राहक)</span>
+            <div class="history-due-pills" id="monthNetPendingPills"></div>
+          </div>
+
+          <div class="report-block report-block-blue">
+            <span class="report-block-title">वर्तमान कुल एडवांस जमा</span>
+            <div class="history-due-pills" id="monthNetAdvancePills"></div>
+          </div>
+
+          <p class="field-hint" id="monthTxCountHint"></p>
+        </section>
+      </div>
+    </div>
+
+    <!-- =====================================================
+         टैब 4: दुकान प्रोफाइल, PIN लॉक, बैकअप व गतिविधि लॉग
          ===================================================== -->
     <div class="tab-panel" id="tabSettings" data-panel="settings" hidden>
       <div class="settings-grid">
@@ -601,22 +689,41 @@
           </div>
         </section>
 
-        <!-- JSON बैकअप व रीस्टोर -->
+        <!-- बैकअप और रीस्टोर (JSON, CSV और ऑटो दैनिक बैकअप) -->
         <section class="card card-full-span" aria-labelledby="backup-heading">
           <div class="card-header">
             <div class="card-title-group">
-              <h2 id="backup-heading">बैकअप और रीस्टोर (JSON)</h2>
-              <p class="card-subtitle">दूसरे फोन में डेटा ले जाने के लिए तुरंत बैकअप फाइल डाउनलोड या रीस्टोर करें।</p>
+              <h2 id="backup-heading">सुरक्षित बैकअप और रीस्टोर</h2>
+              <p class="card-subtitle">दुकान के सभी ग्राहक और लेनदेन का बैकअप JSON या Excel CSV में रखें।</p>
             </div>
+            <span class="pill-tag is-active" id="autoBackupBadge">ऑटो बैकअप चालू</span>
           </div>
 
           <div class="btn-row">
-            <button type="button" class="settings-primary-btn" id="exportBackupBtn">बैकअप डाउनलोड करें</button>
+            <button type="button" class="settings-primary-btn" id="exportBackupBtn">JSON बैकअप डाउनलोड</button>
+            <button type="button" class="settings-secondary-btn" id="exportCsvBtn">CSV (Excel) डाउनलोड</button>
             <label class="settings-secondary-btn file-btn-label" for="importBackupInput">
-              बैकअप रीस्टोर करें
+              JSON रीस्टोर करें
               <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
             </label>
           </div>
+
+          <div class="auto-snapshots-wrap" id="autoSnapshotsWrap">
+            <span class="auto-snapshots-title">डिवाइस में सेव हुए पिछले ऑटो बैकअप (अधिकतम 5 दिन)</span>
+            <div class="auto-snapshots-list" id="autoSnapshotsList"></div>
+          </div>
+        </section>
+
+        <!-- गतिविधि लॉग (Activity Log) -->
+        <section class="card card-full-span" aria-labelledby="activity-log-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="activity-log-heading">गतिविधि लॉग</h2>
+              <p class="card-subtitle">कब किस ग्राहक का बकाया जोड़ा, जमा या बदला गया उसका पूरा रिकॉर्ड।</p>
+            </div>
+          </div>
+          <div class="activity-list" id="activityLogList"></div>
+          <p class="ledger-empty" id="activityLogEmpty" hidden>अभी कोई गतिविधि दर्ज नहीं है।</p>
         </section>
       </div>
     </div>
@@ -626,7 +733,7 @@
     </footer>
   </div>
 
-  <!-- मोबाइल निचला नेविगेशन बार -->
+  <!-- मोबाइल निचला नेविगेशन बार (4 टैब) -->
   <nav class="mobile-bottom-nav" aria-label="मोबाइल नेविगेशन">
     <button type="button" class="bottom-nav-btn is-active" data-tab="reminder" aria-selected="true">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -644,6 +751,12 @@
         <span class="nav-badge" id="mobilePendingBadge" hidden>0</span>
       </span>
       <span>ग्राहक</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="reports" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M5 19V11M12 19V5M19 19v-8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>
+      <span>हिसाब</span>
     </button>
     <button type="button" class="bottom-nav-btn" data-tab="settings" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -742,6 +855,14 @@
           </div>
         </div>
 
+        <div class="duplicate-alert-box" id="duplicateCustomerAlert" hidden>
+          <p class="duplicate-alert-text" id="duplicateAlertText"></p>
+          <div class="reset-confirm-actions">
+            <button type="button" class="btn-chip btn-chip-danger" id="openExistingDuplicateBtn">मौजूदा ग्राहक खोलें</button>
+            <button type="button" class="btn-chip" id="proceedDuplicateSaveBtn">फिर भी नया जोड़ें</button>
+          </div>
+        </div>
+
         <p class="field-error" id="customerEditError" role="alert" hidden></p>
 
         <div class="modal-actions">
@@ -769,13 +890,20 @@
 
       <div class="modal-scroll-body">
         <div class="current-bal-card">
-          <span class="current-bal-label">मौजूदा कुल बकाया</span>
+          <div class="current-bal-head">
+            <span class="current-bal-label">वर्तमान खाता स्थिति</span>
+            <span class="status-badge status-pending" id="balanceStatusBadge">बाकी</span>
+          </div>
           <div class="history-due-pills" id="balanceCurrentPills"></div>
+          <div class="khata-quick-actions">
+            <button type="button" class="h-btn" id="downloadLedgerPdfBtn">खाता बही PDF</button>
+            <button type="button" class="h-btn h-btn-danger" id="undoLastTxBtn" hidden>आखिरी लेनदेन रिवर्स</button>
+          </div>
         </div>
 
         <div class="balance-mode-tabs" role="tablist" aria-label="लेनदेन का प्रकार">
           <button type="button" class="bal-mode-btn is-active" data-mode="add" role="tab" aria-selected="true">+ जोड़ें</button>
-          <button type="button" class="bal-mode-btn" data-mode="deposit" role="tab" aria-selected="false">- जमा</button>
+          <button type="button" class="bal-mode-btn" data-mode="deposit" role="tab" aria-selected="false">- जमा / एडवांस</button>
           <button type="button" class="bal-mode-btn" data-mode="update" role="tab" aria-selected="false">बदलें</button>
         </div>
 
@@ -802,17 +930,21 @@
 
           <div class="field-grid">
             <div class="field-group">
+              <label for="balRateInput">भाव / कीमत (₹) <span class="optional-tag">वैकल्पिक</span></label>
+              <input type="text" id="balRateInput" inputmode="decimal" maxlength="14" placeholder="जैसे: 7500 / ग्राम">
+            </div>
+            <div class="field-group">
               <label for="balDateInput">तारीख</label>
               <input type="date" id="balDateInput">
             </div>
-            <div class="field-group">
+            <div class="field-group field-full">
               <label for="balNoteInput">टिप्पणी <span class="optional-tag">वैकल्पिक</span></label>
-              <input type="text" id="balNoteInput" maxlength="100" placeholder="जैसे: अंगूठी बाकी / नकद प्राप्त">
+              <input type="text" id="balNoteInput" maxlength="100" placeholder="जैसे: अंगूठी बाकी / नकद प्राप्त / एडवांस">
             </div>
           </div>
 
           <div class="balance-preview-box" id="balancePreviewBox">
-            <span class="balance-preview-label">अनुमानित नया बकाया:</span>
+            <span class="balance-preview-label">अनुमानित नई स्थिति:</span>
             <div class="history-due-pills" id="balancePreviewPills"></div>
           </div>
 
@@ -821,8 +953,13 @@
           <button type="submit" class="modal-btn modal-btn-download balance-submit-btn" id="balanceSubmitBtn">बकाया जोड़ें</button>
         </form>
 
+        <div class="last-receipt-banner" id="lastReceiptBanner" hidden>
+          <span>जमा दर्ज हो गया — तुरंत ग्राहक को रसीद भेजें।</span>
+          <button type="button" class="h-btn h-btn-success" id="openLastReceiptBtn">जमा रसीद PDF</button>
+        </div>
+
         <div class="ledger-section">
-          <h3 class="ledger-heading">लेनदेन का इतिहास</h3>
+          <h3 class="ledger-heading">ग्राहक की पूरी खाता बही (लेनदेन)</h3>
           <div class="ledger-list" id="ledgerList"></div>
           <p class="ledger-empty" id="ledgerEmpty" hidden>अभी इस ग्राहक का कोई अलग लेनदेन दर्ज नहीं है।</p>
         </div>
@@ -860,6 +997,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="./vendor/jspdf.umd.min.js"></script>
+  <script src="./pdf-docs.js"></script>
   <script src="./cloud-sync.js"></script>
   <script src="./app.js"></script>
 </body>

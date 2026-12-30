@@ -1,10 +1,11 @@
-const CACHE_NAME = 'bakaya-reminder-v3';
+const CACHE_NAME = 'bakaya-reminder-v4';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './pdf-docs.js',
   './cloud-sync.js',
   './manifest.json',
   './icon.svg',
