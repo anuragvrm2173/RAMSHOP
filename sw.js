@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bakaya-reminder-v10';
+const CACHE_NAME = 'bakaya-reminder-v11';
 
 const CORE_ASSETS = [
   './',
@@ -9,6 +9,9 @@ const CORE_ASSETS = [
   './cloud-sync.js',
   './manifest.json',
   './icon.svg',
+  './icon-180.png',
+  './icon-192.png',
+  './icon-512.png',
   './vendor/jspdf.umd.min.js',
   './fonts/noto-sans-devanagari-devanagari-400-normal.woff2',
   './fonts/noto-sans-devanagari-devanagari-500-normal.woff2',

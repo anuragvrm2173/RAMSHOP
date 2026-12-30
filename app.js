@@ -13,7 +13,8 @@
     deletedIds: 'bakaya_reminder_deleted_ids_v1',
     syncNoticeDismissed: 'bakaya_reminder_sync_notice_off_v1',
     syncManualOff: 'bakaya_reminder_sync_manual_off_v1',
-    securityPrefs: 'bakaya_reminder_security_prefs_v1'
+    securityPrefs: 'bakaya_reminder_security_prefs_v1',
+    installDismissed: 'bakaya_reminder_install_off_v1'
   };
 
   const DEVANAGARI_DIGITS = '०१२३४५६७८९';
@@ -212,6 +213,17 @@
     activityLogList: document.getElementById('activityLogList'),
     activityLogEmpty: document.getElementById('activityLogEmpty'),
 
+    // होम स्क्रीन इंस्टॉल (iPhone / Android)
+    installBanner: document.getElementById('installBanner'),
+    bannerInstallBtn: document.getElementById('bannerInstallBtn'),
+    dismissInstallBannerBtn: document.getElementById('dismissInstallBannerBtn'),
+    installStatusBadge: document.getElementById('installStatusBadge'),
+    openInstallGuideBtn: document.getElementById('openInstallGuideBtn'),
+    showIosStepsBtn: document.getElementById('showIosStepsBtn'),
+    iosInstallModal: document.getElementById('iosInstallModal'),
+    closeIosInstallModal: document.getElementById('closeIosInstallModal'),
+    doneIosInstallBtn: document.getElementById('doneIosInstallBtn'),
+
     // PDF मोडल व टोस्ट
     pdfModal: document.getElementById('pdfModal'),
     pdfModalTitle: document.getElementById('pdfModalTitle'),
@@ -245,6 +257,7 @@
   let securityPrefs = { autoLockMinutes: 2, lockOnReturn: true };
   let idleTimer = null;
   let hiddenAtMs = 0;
+  let deferredInstallPrompt = null;
   let state = createDefaultState();
   let currentPdf = null;
   let toastTimer = null;
@@ -2669,6 +2682,28 @@
       el.restorePreviewBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
+    // होम स्क्रीन इंस्टॉल (iPhone / Android)
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      renderInstallUI();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      renderInstallUI();
+      showToast('बकाया रिमाइंडर होम स्क्रीन पर जुड़ गया!');
+    });
+    el.bannerInstallBtn.addEventListener('click', triggerInstallFlow);
+    el.openInstallGuideBtn.addEventListener('click', triggerInstallFlow);
+    el.showIosStepsBtn.addEventListener('click', openIosInstallModal);
+    el.dismissInstallBannerBtn.addEventListener('click', () => {
+      writeJson(STORAGE_KEYS.installDismissed, true);
+      el.installBanner.hidden = true;
+    });
+    el.closeIosInstallModal.addEventListener('click', closeIosInstallModal);
+    el.doneIosInstallBtn.addEventListener('click', closeIosInstallModal);
+    el.iosInstallModal.addEventListener('click', (e) => { if (e.target === el.iosInstallModal) closeIosInstallModal(); });
+
     // PDF मोडल
     el.closePdfModal.addEventListener('click', () => { el.pdfModal.hidden = true; document.body.style.overflow = ''; });
     el.downloadPdfBtn.addEventListener('click', () => { if (currentPdf) { downloadPdfData(currentPdf); showToast('PDF डाउनलोड शुरू हो गया।'); } });
@@ -2680,9 +2715,62 @@
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!el.pdfModal.hidden) { el.pdfModal.hidden = true; document.body.style.overflow = ''; }
+      else if (!el.iosInstallModal.hidden) closeIosInstallModal();
       else if (!el.customerEditModal.hidden) closeCustomerEditModal();
       else if (!el.balanceModal.hidden) closeBalanceModal();
     });
+  }
+
+  function isStandaloneApp() {
+    return Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function isIOSDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function renderInstallUI() {
+    const standalone = isStandaloneApp();
+    if (el.installStatusBadge) {
+      el.installStatusBadge.textContent = standalone ? 'इंस्टॉल है' : 'वेब मोड';
+      el.installStatusBadge.classList.toggle('is-active', standalone);
+    }
+    const dismissed = Boolean(readJson(STORAGE_KEYS.installDismissed, false));
+    if (el.installBanner) {
+      const showMobileBanner = !standalone && !dismissed && (isIOSDevice() || Boolean(deferredInstallPrompt));
+      el.installBanner.hidden = !showMobileBanner;
+    }
+  }
+
+  function openIosInstallModal() {
+    el.iosInstallModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeIosInstallModal() {
+    el.iosInstallModal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  async function triggerInstallFlow() {
+    if (isStandaloneApp()) {
+      showToast('यह ऐप पहले से आपके होम स्क्रीन पर जुड़ा है।');
+      return;
+    }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (_err) {}
+      deferredInstallPrompt = null;
+      renderInstallUI();
+      return;
+    }
+    openIosInstallModal();
   }
 
   function registerServiceWorker() {
@@ -2704,6 +2792,7 @@
   renderAutoSnapshots();
   renderBackupStatus();
   renderActivityLog();
+  renderInstallUI();
   registerServiceWorker();
   refreshServerSyncStatus();
   if (pinRecord) {

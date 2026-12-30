@@ -7,9 +7,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="बकाया रिमाइंडर">
   <meta name="description" content="बकाया रिमाइंडर - ग्राहकों को WhatsApp, SMS, सीधे कॉल और हिंदी PDF द्वारा भुगतान रिमाइंडर भेजें।">
   <title>बकाया रिमाइंडर</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -52,6 +55,19 @@
       <div class="sync-notice-actions">
         <button type="button" class="btn-chip btn-chip-danger" id="goToSyncSetupBtn">सिंक सेटअप</button>
         <button type="button" class="sync-notice-close" id="dismissSyncNoticeBtn" aria-label="बंद करें">×</button>
+      </div>
+    </div>
+
+    <!-- फोन होम स्क्रीन पर जोड़ें पट्टी (केवल जब ऐप के रूप में इंस्टॉल न हो) -->
+    <div class="install-banner" id="installBanner" hidden>
+      <img src="./icon-180.png" alt="" class="install-banner-icon">
+      <div class="install-banner-text">
+        <strong>फ़ोन होम स्क्रीन पर ऐप जोड़ें</strong>
+        <span>iPhone व Android पर 1 टैप में असली ऐप की तरह खुलेगा</span>
+      </div>
+      <div class="sync-notice-actions">
+        <button type="button" class="btn-chip btn-chip-danger" id="bannerInstallBtn">जोड़ें</button>
+        <button type="button" class="sync-notice-close" id="dismissInstallBannerBtn" aria-label="बंद करें">×</button>
       </div>
     </div>
 
@@ -750,6 +766,21 @@
           </div>
         </section>
 
+        <!-- फ़ोन होम स्क्रीन पर ऐप जोड़ें (iPhone / Android) -->
+        <section class="card card-full-span" aria-labelledby="install-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="install-heading">होम स्क्रीन पर जोड़ें (iPhone / Android)</h2>
+              <p class="card-subtitle">इस वेबसाइट को अपने फ़ोन में असली मोबाइल ऐप की तरह सेव करें।</p>
+            </div>
+            <span class="pill-tag" id="installStatusBadge">वेब मोड</span>
+          </div>
+          <div class="btn-row mobile-btn-grid">
+            <button type="button" class="settings-primary-btn" id="openInstallGuideBtn">होम स्क्रीन पर जोड़ें</button>
+            <button type="button" class="settings-secondary-btn" id="showIosStepsBtn">iPhone Safari तरीका देखें</button>
+          </div>
+        </section>
+
         <!-- गतिविधि लॉग (Activity Log) -->
         <section class="card card-full-span" aria-labelledby="activity-log-heading">
           <div class="card-header">
@@ -1000,6 +1031,72 @@
           <p class="ledger-empty" id="ledgerEmpty" hidden>अभी इस ग्राहक का कोई अलग लेनदेन दर्ज नहीं है।</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- iPhone Add to Home Screen गाइड बॉटम शीट -->
+  <div class="modal-backdrop" id="iosInstallModal" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle" hidden>
+    <div class="modal-sheet modal-sheet-compact">
+      <div class="modal-header">
+        <div class="ios-guide-head">
+          <img src="./icon-180.png" alt="बकाया रिमाइंडर" class="ios-guide-icon">
+          <div>
+            <h2 id="iosInstallTitle">iPhone होम स्क्रीन पर जोड़ें</h2>
+            <p class="modal-subtitle">Safari में बस यह 3 आसान स्टेप करें:</p>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeIosInstallModal" aria-label="बंद करें">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="ios-steps-list">
+        <div class="ios-step-item">
+          <span class="ios-step-num">1</span>
+          <span class="ios-step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 3v12m0-12l-4 4m4-4l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M6 12v7a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="ios-step-text">
+            <strong>Share (शेयर) बटन दबाएं</strong>
+            <span>iPhone में नीचे बीच में तीर वाला आइकन दबाएं।</span>
+          </div>
+        </div>
+
+        <div class="ios-step-item">
+          <span class="ios-step-num">2</span>
+          <span class="ios-step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" stroke-width="2"/>
+              <path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="ios-step-text">
+            <strong>"Add to Home Screen" चुनें</strong>
+            <span>लिस्ट को थोड़ा नीचे स्क्रॉल करें और यह विकल्प दबाएं।</span>
+          </div>
+        </div>
+
+        <div class="ios-step-item">
+          <span class="ios-step-num">3</span>
+          <span class="ios-step-icon ios-step-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div class="ios-step-text">
+            <strong>ऊपर "Add" दबाएं</strong>
+            <span>अब <strong>बकाया रिमाइंडर</strong> ऐप आइकन आपके iPhone होम स्क्रीन पर दिखेगा!</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="ios-safari-note">नोट: iPhone पर अगर आप WhatsApp या Chrome के अंदर हैं, तो पहले यह लिंक <strong>Safari</strong> में खोलें।</p>
+      <button type="button" class="modal-btn modal-btn-download" id="doneIosInstallBtn">समझ गया</button>
     </div>
   </div>
 
