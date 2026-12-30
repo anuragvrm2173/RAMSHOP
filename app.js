@@ -11,7 +11,8 @@
     snapshots: 'bakaya_reminder_auto_backups_v1',
     lastBackup: 'bakaya_reminder_last_backup_v1',
     deletedIds: 'bakaya_reminder_deleted_ids_v1',
-    syncNoticeDismissed: 'bakaya_reminder_sync_notice_off_v1'
+    syncNoticeDismissed: 'bakaya_reminder_sync_notice_off_v1',
+    syncManualOff: 'bakaya_reminder_sync_manual_off_v1'
   };
 
   const DEVANAGARI_DIGITS = '०१२३४५६७८९';
@@ -1823,11 +1824,27 @@
     document.body.style.overflow = '';
   }
 
+  const DEFAULT_AUTO_SHOP_CODE = 'ramshop-main';
+
   async function refreshServerSyncStatus() {
     if (!window.BakayaCloudSync || !window.BakayaCloudSync.checkServerStatus) return;
     const status = await window.BakayaCloudSync.checkServerStatus();
     if (!status.offline) {
       serverSyncReady = Boolean(status.configured);
+      // यदि Vercel Redis चालू है और यूजर ने खुद सिंक बंद नहीं किया है तो अपने आप जोड़ें
+      const cfg = window.BakayaCloudSync.loadConfig();
+      const manualOff = Boolean(readJson(STORAGE_KEYS.syncManualOff, false));
+      if (serverSyncReady && !window.BakayaCloudSync.isConfigured(cfg) && !manualOff) {
+        window.BakayaCloudSync.saveConfig({
+          provider: 'vercel',
+          shopCode: DEFAULT_AUTO_SHOP_CODE,
+          secret: '',
+          lastSyncAt: ''
+        });
+        renderCloudStatusUI();
+        await pushToCloud(true);
+        return;
+      }
       renderCloudStatusUI();
     }
   }
@@ -2479,6 +2496,7 @@
         showToast('कृपया कम से कम 3 अक्षरों का दुकान कोड लिखें (जैसे: ramshop-8472)।');
         return;
       }
+      writeJson(STORAGE_KEYS.syncManualOff, false);
       window.BakayaCloudSync.saveConfig({ provider: 'vercel', shopCode, secret, lastSyncAt: '' });
       el.cloudShopCodeInput.value = shopCode;
       renderCloudStatusUI();
@@ -2488,6 +2506,7 @@
     el.pullCloudBtn.addEventListener('click', () => pullFromCloud(false));
     el.disconnectCloudBtn.addEventListener('click', () => {
       if (!window.BakayaCloudSync) return;
+      writeJson(STORAGE_KEYS.syncManualOff, true);
       window.BakayaCloudSync.clearConfig();
       el.cloudShopCodeInput.value = '';
       el.cloudSecretInput.value = '';
