@@ -1,40 +1,54 @@
 /* =========================================================
    Vercel Serverless Multi-Device Sync API (/api/sync)
-   - Storage: Vercel KV / Upstash Redis REST (auto env vars)
-     Supported env vars:
-       KV_REST_API_URL + KV_REST_API_TOKEN
-       OR UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+   - Supports BOTH:
+     1. Official Vercel Redis: REDIS_URL (via npm 'redis' client)
+     2. Upstash/KV REST: KV_REST_API_URL + KV_REST_API_TOKEN
+        OR UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
    - Conflict-free server-side merge (records + transactions + deletedIds)
-   - Zero Supabase required!
    ========================================================= */
 
-function getRedisConfig() {
-  const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
-  const token = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
-  if (!url || !token) return null;
-  return { url, token };
+let cachedRedisClient = null;
+let cachedRedisUrl = '';
+
+function getStorageMode() {
+  const redisUrl = (process.env.REDIS_URL || '').trim();
+  if (redisUrl) return { type: 'tcp', url: redisUrl };
+
+  const restUrl = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
+  const restToken = (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (restUrl && restToken) return { type: 'rest', url: restUrl, token: restToken };
+
+  return null;
 }
 
-function sanitizeShopCode(raw) {
-  const cleaned = String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '')
-    .slice(0, 64);
-  return cleaned;
+async function getTcpClient(redisUrl) {
+  if (cachedRedisClient && cachedRedisUrl === redisUrl && cachedRedisClient.isOpen) {
+    return cachedRedisClient;
+  }
+  const { createClient } = require('redis');
+  const client = createClient({
+    url: redisUrl,
+    socket: {
+      connectTimeout: 8000,
+      reconnectStrategy: (retries) => (retries > 2 ? false : 200)
+    }
+  });
+  client.on('error', () => {});
+  await client.connect();
+  cachedRedisClient = client;
+  cachedRedisUrl = redisUrl;
+  return client;
 }
 
-function sendJson(res, status, payload) {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(payload));
-}
-
-async function redisGet(cfg, key) {
-  const res = await fetch(`${cfg.url}/get/${encodeURIComponent(key)}`, {
+async function storeGet(mode, key) {
+  if (mode.type === 'tcp') {
+    const client = await getTcpClient(mode.url);
+    const raw = await client.get(key);
+    return raw ? JSON.parse(raw) : null;
+  }
+  const res = await fetch(`${mode.url}/get/${encodeURIComponent(key)}`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${cfg.token}` }
+    headers: { Authorization: `Bearer ${mode.token}` }
   });
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
@@ -45,20 +59,41 @@ async function redisGet(cfg, key) {
   return typeof data.result === 'string' ? JSON.parse(data.result) : data.result;
 }
 
-async function redisSet(cfg, key, valueObj) {
-  const res = await fetch(`${cfg.url}/set/${encodeURIComponent(key)}`, {
+async function storeSet(mode, key, valueObj) {
+  const serialized = JSON.stringify(valueObj);
+  if (mode.type === 'tcp') {
+    const client = await getTcpClient(mode.url);
+    await client.set(key, serialized);
+    return true;
+  }
+  const res = await fetch(`${mode.url}/set/${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${cfg.token}`,
+      Authorization: `Bearer ${mode.token}`,
       'Content-Type': 'text/plain; charset=utf-8'
     },
-    body: JSON.stringify(valueObj)
+    body: serialized
   });
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
     throw new Error(`Redis SET failed (${res.status}): ${txt}`);
   }
   return true;
+}
+
+function sanitizeShopCode(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 64);
+}
+
+function sendJson(res, status, payload) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(payload));
 }
 
 function mergeTransactions(listA, listB) {
@@ -81,9 +116,7 @@ function mergeTransactions(listA, listB) {
 function mergeDeletedMap(mapA, mapB) {
   const out = Object.assign({}, mapA || {});
   Object.keys(mapB || {}).forEach((id) => {
-    if (!out[id] || String(mapB[id]) > String(out[id])) {
-      out[id] = mapB[id];
-    }
+    if (!out[id] || String(mapB[id]) > String(out[id])) out[id] = mapB[id];
   });
   return out;
 }
@@ -94,7 +127,6 @@ function mergeRecords(localRecords, remoteRecords, deletedMap) {
     if (!rec || !rec.id) return;
     const delAt = deletedMap && deletedMap[rec.id];
     if (delAt && String(delAt) >= String(rec.updatedAt || '')) return;
-
     const prev = byId.get(rec.id);
     if (!prev) {
       byId.set(rec.id, Object.assign({}, rec, {
@@ -107,10 +139,8 @@ function mergeRecords(localRecords, remoteRecords, deletedMap) {
       transactions: mergeTransactions(prev.transactions, rec.transactions)
     }));
   };
-
   (Array.isArray(remoteRecords) ? remoteRecords : []).forEach(absorb);
   (Array.isArray(localRecords) ? localRecords : []).forEach(absorb);
-
   return Array.from(byId.values())
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 }
@@ -150,27 +180,25 @@ async function readJsonBody(req) {
 }
 
 module.exports = async function handler(req, res) {
-  const cfg = getRedisConfig();
+  const mode = getStorageMode();
   const reqUrl = new URL(req.url || '/api/sync', 'http://localhost');
 
-  // वैकल्पिक सर्वर-साइड हेल्थ/स्थिति जांच
   if (req.method === 'GET' && reqUrl.searchParams.get('status') === '1') {
     return sendJson(res, 200, {
       ok: true,
-      configured: Boolean(cfg),
-      provider: cfg ? 'vercel-kv' : 'unconfigured'
+      configured: Boolean(mode),
+      provider: mode ? (mode.type === 'tcp' ? 'redis-url' : 'vercel-kv-rest') : 'unconfigured'
     });
   }
 
-  if (!cfg) {
+  if (!mode) {
     return sendJson(res, 503, {
       ok: false,
       configured: false,
-      message: 'Vercel स्टोरेज (Upstash Redis / KV) अभी कनेक्ट नहीं है।'
+      message: 'Vercel Redis अभी कनेक्ट नहीं है (REDIS_URL नहीं मिला)।'
     });
   }
 
-  // वैकल्पिक SYNC_SECRET सुरक्षा जांच (यदि env में सेट किया गया हो)
   const syncSecret = (process.env.SYNC_SECRET || '').trim();
   if (syncSecret) {
     const provided = String(req.headers['x-sync-secret'] || reqUrl.searchParams.get('secret') || '').trim();
@@ -185,7 +213,7 @@ module.exports = async function handler(req, res) {
       if (shopCode.length < 3) {
         return sendJson(res, 400, { ok: false, message: 'कृपया कम से कम 3 अक्षरों का दुकान कोड डालें।' });
       }
-      const existing = await redisGet(cfg, `bakaya:shop:${shopCode}`);
+      const existing = await storeGet(mode, `bakaya:shop:${shopCode}`);
       if (!existing) {
         return sendJson(res, 200, { ok: true, empty: true, shopCode });
       }
@@ -209,7 +237,7 @@ module.exports = async function handler(req, res) {
       }
 
       const key = `bakaya:shop:${shopCode}`;
-      const existing = (await redisGet(cfg, key)) || {};
+      const existing = (await storeGet(mode, key)) || {};
       const mergedDeleted = mergeDeletedMap(body.deletedIds, existing.deletedIds);
       const mergedRecords = mergeRecords(body.records, existing.records, mergedDeleted);
       const mergedShop = mergeShopProfile(body.shopProfile, existing.shopProfile);
@@ -224,7 +252,7 @@ module.exports = async function handler(req, res) {
         updatedAt: nowIso
       };
 
-      await redisSet(cfg, key, nextDoc);
+      await storeSet(mode, key, nextDoc);
 
       return sendJson(res, 200, {
         ok: true,

@@ -1,0 +1,9 @@
+{
+  "name": "ramshop-bakaya-reminder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "बकाया रिमाइंडर - Jewellery Shop Digital Khata System with Vercel Redis multi-device sync",
+  "dependencies": {
+    "redis": "^4.7.0"
+  }
+}
