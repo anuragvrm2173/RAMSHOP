@@ -1,0 +1,18 @@
+{
+  "name": "बकाया रिमाइंडर",
+  "short_name": "बकाया रिमाइंडर",
+  "description": "ग्राहकों को WhatsApp, SMS, कॉल और हिंदी PDF द्वारा तुरंत बकाया भुगतान रिमाइंडर भेजें।",
+  "lang": "hi",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#3E2723",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
