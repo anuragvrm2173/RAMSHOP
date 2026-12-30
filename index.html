@@ -56,16 +56,18 @@
       </button>
       <button type="button" class="tab-btn" data-tab="history" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          <circle cx="10" cy="8.5" r="3.2" stroke="currentColor" stroke-width="1.9"/>
+          <path d="M19.5 11.5v5M17 14h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
         </svg>
-        <span>ग्राहक इतिहास</span>
+        <span>ग्राहक सूची</span>
         <span class="tab-badge" id="desktopPendingBadge" hidden>0</span>
       </button>
       <button type="button" class="tab-btn" data-tab="settings" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M4 10l2-5h12l2 5M5 10v9h14v-9M9 19v-5h6v5" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
         </svg>
-        <span>दुकान / ऑनलाइन</span>
+        <span>दुकान / सेटिंग</span>
       </button>
     </nav>
 
@@ -405,15 +407,21 @@
     </div>
 
     <!-- =====================================================
-         टैब 2: ग्राहक इतिहास और खोज
+         टैब 2: ग्राहक सूची (बदलें, जोड़ें, जमा व अपडेट)
          ===================================================== -->
     <div class="tab-panel" id="tabHistory" data-panel="history" hidden>
       <section class="card history-card" aria-labelledby="history-heading">
-        <div class="card-header">
+        <div class="card-header history-top-header">
           <div class="card-title-group">
-            <h2 id="history-heading">ग्राहक इतिहास</h2>
-            <p class="card-subtitle">भेजे या सेव किए गए सभी ग्राहकों को खोजें और एक टैप में दोबारा खोलें।</p>
+            <h2 id="history-heading">ग्राहक सूची</h2>
+            <p class="card-subtitle">ग्राहक की जानकारी बदलें, नया बकाया जोड़ें, जमा दर्ज करें या रिमाइंडर भेजें।</p>
           </div>
+          <button type="button" class="add-customer-btn" id="openAddCustomerBtn">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <span>नया ग्राहक</span>
+          </button>
         </div>
 
         <!-- सारांश पट्टी -->
@@ -471,16 +479,38 @@
          ===================================================== -->
     <div class="tab-panel" id="tabSettings" data-panel="settings" hidden>
       <div class="settings-grid">
-        <!-- दुकान की जानकारी -->
+        <!-- दुकान की जानकारी (देखें और एडिट करें) -->
         <section class="card" aria-labelledby="shop-profile-heading">
           <div class="card-header">
             <div class="card-title-group">
-              <h2 id="shop-profile-heading">दुकान की जानकारी (PDF के लिए)</h2>
-              <p class="card-subtitle">एक बार सेव करें — हर हिंदी PDF रसीद के हेडर में अपने आप दिखेगी।</p>
+              <h2 id="shop-profile-heading">मेरी दुकान की जानकारी</h2>
+              <p class="card-subtitle">हर हिंदी PDF रसीद और मैसेज में आपकी दुकान का नाम, मोबाइल व पता दिखेगा।</p>
             </div>
+            <button type="button" class="copy-btn" id="editShopProfileBtn" hidden>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              </svg>
+              <span>एडिट करें</span>
+            </button>
           </div>
 
-          <div class="settings-form">
+          <div class="shop-profile-view" id="shopProfileView" hidden>
+            <div class="shop-detail-row">
+              <span class="shop-detail-label">दुकान का नाम</span>
+              <strong class="shop-detail-value" id="viewShopName">—</strong>
+            </div>
+            <div class="shop-detail-row">
+              <span class="shop-detail-label">दुकान का मोबाइल नंबर</span>
+              <strong class="shop-detail-value" id="viewShopPhone">—</strong>
+            </div>
+            <div class="shop-detail-row">
+              <span class="shop-detail-label">दुकान का पता</span>
+              <strong class="shop-detail-value" id="viewShopAddress">—</strong>
+            </div>
+            <button type="button" class="settings-secondary-btn shop-edit-cta" id="editShopProfileBigBtn">दुकान की जानकारी बदलें / एडिट करें</button>
+          </div>
+
+          <div class="settings-form" id="shopProfileEditForm">
             <div class="field-group">
               <label for="profileShopName">दुकान का नाम</label>
               <input type="text" id="profileShopName" maxlength="80" placeholder="जैसे: श्री गणेश ज्वैलर्स">
@@ -493,7 +523,10 @@
               <label for="profileShopAddress">दुकान का पता</label>
               <textarea id="profileShopAddress" rows="2" maxlength="160" placeholder="जैसे: मुख्य सर्राफा बाजार, जयपुर"></textarea>
             </div>
-            <button type="button" class="settings-primary-btn" id="saveShopProfileBtn">दुकान की जानकारी सेव करें</button>
+            <div class="btn-row">
+              <button type="button" class="settings-primary-btn" id="saveShopProfileBtn">बदलाव सेव करें</button>
+              <button type="button" class="settings-secondary-btn" id="cancelShopEditBtn" hidden>रद्द करें</button>
+            </div>
           </div>
         </section>
 
@@ -604,17 +637,19 @@
     <button type="button" class="bottom-nav-btn" data-tab="history" aria-selected="false">
       <span class="nav-icon-wrap">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="10" cy="8.5" r="3.2" stroke="currentColor" stroke-width="2"/>
+          <path d="M19.5 11.5v5M17 14h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
         <span class="nav-badge" id="mobilePendingBadge" hidden>0</span>
       </span>
-      <span>इतिहास</span>
+      <span>ग्राहक</span>
     </button>
     <button type="button" class="bottom-nav-btn" data-tab="settings" aria-selected="false">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M4 10l2-5h12l2 5M5 10v9h14v-9M9 19v-5h6v5" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round"/>
       </svg>
-      <span>दुकान / सिंक</span>
+      <span>सेटिंग</span>
     </button>
   </nav>
 
@@ -657,6 +692,141 @@
       <p class="modal-share-hint" id="modalShareHint" hidden>
         PDF डाउनलोड करके आप उसे WhatsApp चैट में दस्तावेज़ (Document) के रूप में आसानी से भेज सकते हैं।
       </p>
+    </div>
+  </div>
+
+  <!-- ग्राहक जोड़ें / एडिट करें मोडल -->
+  <div class="modal-backdrop" id="customerEditModal" role="dialog" aria-modal="true" aria-labelledby="customerEditModalTitle" hidden>
+    <div class="modal-sheet modal-sheet-compact">
+      <div class="modal-header">
+        <div>
+          <h2 id="customerEditModalTitle">नया ग्राहक जोड़ें</h2>
+          <p class="modal-subtitle" id="customerEditModalSub">ग्राहक की जानकारी दर्ज या अपडेट करें।</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeCustomerEditModal" aria-label="बंद करें">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="customerEditForm" class="settings-form modal-scroll-body" novalidate autocomplete="off">
+        <div class="field-group">
+          <label for="editCustomerName">ग्राहक का नाम</label>
+          <input type="text" id="editCustomerName" maxlength="80" placeholder="जैसे: राजेश शर्मा">
+        </div>
+        <div class="field-group">
+          <label for="editCustomerMobile">मोबाइल नंबर</label>
+          <input type="tel" id="editCustomerMobile" inputmode="tel" maxlength="20" placeholder="जैसे: 9876543210">
+        </div>
+        <div class="field-group">
+          <label for="editCustomerAddress">ग्राहक का पता</label>
+          <textarea id="editCustomerAddress" rows="2" maxlength="200" placeholder="जैसे: मुख्य बाजार, जयपुर"></textarea>
+        </div>
+
+        <div class="initial-balance-box" id="initialBalanceBox">
+          <span class="initial-balance-title">शुरुआती बकाया (वैकल्पिक)</span>
+          <div class="modal-triple-grid">
+            <div class="field-group">
+              <label for="initGoldInput">सोना (ग्राम)</label>
+              <input type="text" id="initGoldInput" inputmode="decimal" maxlength="12" placeholder="0">
+            </div>
+            <div class="field-group">
+              <label for="initSilverInput">चांदी (ग्राम)</label>
+              <input type="text" id="initSilverInput" inputmode="decimal" maxlength="12" placeholder="0">
+            </div>
+            <div class="field-group">
+              <label for="initCashInput">नकद (₹)</label>
+              <input type="text" id="initCashInput" inputmode="decimal" maxlength="14" placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <p class="field-error" id="customerEditError" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="submit" class="modal-btn modal-btn-download" id="saveCustomerEditBtn">ग्राहक सेव करें</button>
+          <button type="button" class="settings-secondary-btn modal-cancel-btn" id="cancelCustomerEditBtn">रद्द करें</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- बकाया जोड़ें / जमा / अपडेट और लेनदेन इतिहास मोडल -->
+  <div class="modal-backdrop" id="balanceModal" role="dialog" aria-modal="true" aria-labelledby="balanceModalTitle" hidden>
+    <div class="modal-sheet modal-sheet-ledger">
+      <div class="modal-header">
+        <div>
+          <h2 id="balanceModalTitle">बकाया अपडेट करें</h2>
+          <p class="modal-subtitle" id="balanceCustomerInfo">—</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="closeBalanceModal" aria-label="बंद करें">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-scroll-body">
+        <div class="current-bal-card">
+          <span class="current-bal-label">मौजूदा कुल बकाया</span>
+          <div class="history-due-pills" id="balanceCurrentPills"></div>
+        </div>
+
+        <div class="balance-mode-tabs" role="tablist" aria-label="लेनदेन का प्रकार">
+          <button type="button" class="bal-mode-btn is-active" data-mode="add" role="tab" aria-selected="true">+ जोड़ें</button>
+          <button type="button" class="bal-mode-btn" data-mode="deposit" role="tab" aria-selected="false">- जमा</button>
+          <button type="button" class="bal-mode-btn" data-mode="update" role="tab" aria-selected="false">बदलें</button>
+        </div>
+
+        <form id="balanceForm" class="settings-form" novalidate autocomplete="off">
+          <div class="balance-helper-row">
+            <p class="field-hint" id="balanceModeHint">नया बकाया जोड़ने के लिए राशि/वजन भरें।</p>
+            <button type="button" class="mini-today-btn" id="fillFullDueBtn" hidden>पूरा बाकी भरें</button>
+          </div>
+
+          <div class="modal-triple-grid">
+            <div class="field-group">
+              <label for="balGoldInput">सोना (ग्राम)</label>
+              <input type="text" id="balGoldInput" inputmode="decimal" maxlength="12" placeholder="0">
+            </div>
+            <div class="field-group">
+              <label for="balSilverInput">चांदी (ग्राम)</label>
+              <input type="text" id="balSilverInput" inputmode="decimal" maxlength="12" placeholder="0">
+            </div>
+            <div class="field-group">
+              <label for="balCashInput">नकद (₹)</label>
+              <input type="text" id="balCashInput" inputmode="decimal" maxlength="14" placeholder="0">
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field-group">
+              <label for="balDateInput">तारीख</label>
+              <input type="date" id="balDateInput">
+            </div>
+            <div class="field-group">
+              <label for="balNoteInput">टिप्पणी <span class="optional-tag">वैकल्पिक</span></label>
+              <input type="text" id="balNoteInput" maxlength="100" placeholder="जैसे: अंगूठी बाकी / नकद प्राप्त">
+            </div>
+          </div>
+
+          <div class="balance-preview-box" id="balancePreviewBox">
+            <span class="balance-preview-label">अनुमानित नया बकाया:</span>
+            <div class="history-due-pills" id="balancePreviewPills"></div>
+          </div>
+
+          <p class="field-error" id="balanceError" role="alert" hidden></p>
+
+          <button type="submit" class="modal-btn modal-btn-download balance-submit-btn" id="balanceSubmitBtn">बकाया जोड़ें</button>
+        </form>
+
+        <div class="ledger-section">
+          <h3 class="ledger-heading">लेनदेन का इतिहास</h3>
+          <div class="ledger-list" id="ledgerList"></div>
+          <p class="ledger-empty" id="ledgerEmpty" hidden>अभी इस ग्राहक का कोई अलग लेनदेन दर्ज नहीं है।</p>
+        </div>
+      </div>
     </div>
   </div>
 

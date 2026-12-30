@@ -1799,6 +1799,323 @@ textarea:focus {
 }
 
 /* =========================================================
+   नया ग्राहक बटन, दुकान प्रोफाइल व्यू और बकाया अपडेट मोडल
+   ========================================================= */
+.history-top-header {
+  align-items: center;
+}
+
+.add-customer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #D4AF37;
+  background: linear-gradient(135deg, #3E2723 0%, #2C1810 100%);
+  color: #FCEAB6;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.add-customer-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.shop-profile-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg-soft-gold);
+  border: 1px solid var(--gold-border);
+}
+
+.shop-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E9DABA;
+}
+
+.shop-detail-row:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+
+.shop-detail-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--brown-muted);
+}
+
+.shop-detail-value {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--brown-dark);
+  word-break: break-word;
+}
+
+.shop-edit-cta {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.modal-sheet-compact {
+  max-width: 500px;
+}
+
+.modal-sheet-ledger {
+  max-width: 560px;
+}
+
+.modal-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding-right: 2px;
+}
+
+.modal-triple-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.modal-triple-grid label {
+  font-size: 0.78rem !important;
+  white-space: nowrap;
+}
+
+.modal-triple-grid input {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.initial-balance-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--bg-soft-gold);
+  border: 1px solid var(--gold-border);
+}
+
+.initial-balance-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--brown-main);
+}
+
+.modal-cancel-btn {
+  width: 100%;
+  min-height: 50px;
+}
+
+.current-bal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #FBF4E2;
+  border: 1px solid var(--gold-border-strong);
+}
+
+.current-bal-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--brown-muted);
+}
+
+.balance-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 5px;
+  border-radius: 13px;
+  background: #F2EBE0;
+  border: 1px solid #E2D5BE;
+}
+
+.bal-mode-btn {
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--brown-mid);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.bal-mode-btn.is-active[data-mode="add"] {
+  background: #8C630E;
+  color: #FFFFFF;
+}
+
+.bal-mode-btn.is-active[data-mode="deposit"] {
+  background: #16794B;
+  color: #FFFFFF;
+}
+
+.bal-mode-btn.is-active[data-mode="update"] {
+  background: #3E2723;
+  color: #FCEAB6;
+}
+
+.balance-helper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.balance-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FAF7F1;
+  border: 1px dashed var(--gold-border-strong);
+}
+
+.balance-preview-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--brown-mid);
+}
+
+.balance-submit-btn {
+  width: 100%;
+}
+
+.balance-submit-btn.mode-add {
+  background: linear-gradient(135deg, #A97B1B 0%, #865E0E 100%);
+  border: 0;
+  color: #FFFFFF;
+}
+
+.balance-submit-btn.mode-deposit {
+  background: linear-gradient(135deg, #198B56 0%, #136B42 100%);
+  border: 0;
+  color: #FFFFFF;
+}
+
+.ledger-section {
+  border-top: 1px solid var(--gold-border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-heading {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--brown-main);
+}
+
+.ledger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-row {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E7D8B6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ledger-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tx-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tx-add {
+  background: #FDF2D0;
+  color: #7E5909;
+}
+
+.tx-deposit {
+  background: #E8F5EE;
+  color: #145A39;
+}
+
+.tx-update {
+  background: #EFEAE2;
+  color: #3E2723;
+}
+
+.ledger-date {
+  font-size: 0.74rem;
+  color: var(--brown-muted);
+  font-weight: 600;
+}
+
+.ledger-amounts {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--brown-dark);
+}
+
+.ledger-note {
+  font-size: 0.78rem;
+  color: var(--brown-muted);
+}
+
+.ledger-after {
+  font-size: 0.74rem;
+  color: var(--brown-mid);
+}
+
+.ledger-empty {
+  margin: 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-soft-gold);
+  color: var(--brown-muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+/* =========================================================
    टोस्ट संदेश एवं फूटर
    ========================================================= */
 .toast {

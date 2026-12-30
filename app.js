@@ -72,11 +72,58 @@
     historyEmptyState: document.getElementById('historyEmptyState'),
     historyEmptyText: document.getElementById('historyEmptyText'),
 
-    // दुकान प्रोफाइल
+    // दुकान प्रोफाइल (देखें और एडिट करें)
+    editShopProfileBtn: document.getElementById('editShopProfileBtn'),
+    editShopProfileBigBtn: document.getElementById('editShopProfileBigBtn'),
+    shopProfileView: document.getElementById('shopProfileView'),
+    viewShopName: document.getElementById('viewShopName'),
+    viewShopPhone: document.getElementById('viewShopPhone'),
+    viewShopAddress: document.getElementById('viewShopAddress'),
+    shopProfileEditForm: document.getElementById('shopProfileEditForm'),
     profileShopName: document.getElementById('profileShopName'),
     profileShopPhone: document.getElementById('profileShopPhone'),
     profileShopAddress: document.getElementById('profileShopAddress'),
     saveShopProfileBtn: document.getElementById('saveShopProfileBtn'),
+    cancelShopEditBtn: document.getElementById('cancelShopEditBtn'),
+
+    // ग्राहक जोड़ें / एडिट करें मोडल
+    openAddCustomerBtn: document.getElementById('openAddCustomerBtn'),
+    customerEditModal: document.getElementById('customerEditModal'),
+    customerEditModalTitle: document.getElementById('customerEditModalTitle'),
+    customerEditModalSub: document.getElementById('customerEditModalSub'),
+    closeCustomerEditModal: document.getElementById('closeCustomerEditModal'),
+    customerEditForm: document.getElementById('customerEditForm'),
+    editCustomerName: document.getElementById('editCustomerName'),
+    editCustomerMobile: document.getElementById('editCustomerMobile'),
+    editCustomerAddress: document.getElementById('editCustomerAddress'),
+    initialBalanceBox: document.getElementById('initialBalanceBox'),
+    initGoldInput: document.getElementById('initGoldInput'),
+    initSilverInput: document.getElementById('initSilverInput'),
+    initCashInput: document.getElementById('initCashInput'),
+    customerEditError: document.getElementById('customerEditError'),
+    saveCustomerEditBtn: document.getElementById('saveCustomerEditBtn'),
+    cancelCustomerEditBtn: document.getElementById('cancelCustomerEditBtn'),
+
+    // बकाया जोड़ें / जमा / अपडेट मोडल
+    balanceModal: document.getElementById('balanceModal'),
+    balanceModalTitle: document.getElementById('balanceModalTitle'),
+    balanceCustomerInfo: document.getElementById('balanceCustomerInfo'),
+    closeBalanceModal: document.getElementById('closeBalanceModal'),
+    balanceCurrentPills: document.getElementById('balanceCurrentPills'),
+    balModeBtns: Array.from(document.querySelectorAll('.bal-mode-btn')),
+    balanceForm: document.getElementById('balanceForm'),
+    balanceModeHint: document.getElementById('balanceModeHint'),
+    fillFullDueBtn: document.getElementById('fillFullDueBtn'),
+    balGoldInput: document.getElementById('balGoldInput'),
+    balSilverInput: document.getElementById('balSilverInput'),
+    balCashInput: document.getElementById('balCashInput'),
+    balDateInput: document.getElementById('balDateInput'),
+    balNoteInput: document.getElementById('balNoteInput'),
+    balancePreviewPills: document.getElementById('balancePreviewPills'),
+    balanceError: document.getElementById('balanceError'),
+    balanceSubmitBtn: document.getElementById('balanceSubmitBtn'),
+    ledgerList: document.getElementById('ledgerList'),
+    ledgerEmpty: document.getElementById('ledgerEmpty'),
 
     // PIN लॉक
     pinStatusBadge: document.getElementById('pinStatusBadge'),
@@ -121,6 +168,10 @@
   };
 
   let shopProfile = { name: '', phone: '', address: '' };
+  let isEditingShopProfile = false;
+  let editingCustomerId = null;
+  let balanceCustomerId = null;
+  let balanceMode = 'add';
   let historyRecords = [];
   let historyFilter = 'all';
   let historySearchQuery = '';
@@ -249,8 +300,56 @@
     return num;
   }
 
+  function roundWeight(num) {
+    return Math.round((Number(num) || 0) * 1000) / 1000;
+  }
+
+  function roundCash(num) {
+    return Math.round((Number(num) || 0) * 100) / 100;
+  }
+
+  function amountToInputStr(num, maxDecimals) {
+    const val = maxDecimals === 2 ? roundCash(num) : roundWeight(num);
+    if (!val || val <= 0) return '';
+    if (Number.isInteger(val)) return String(val);
+    return val.toFixed(maxDecimals).replace(/\.?0+$/, '');
+  }
+
+  function deriveDueType(gold, silver, cash, fallbackType) {
+    const count = (gold > 0 ? 1 : 0) + (silver > 0 ? 1 : 0) + (cash > 0 ? 1 : 0);
+    if (count > 1) return 'mixed';
+    if (gold > 0) return 'gold';
+    if (silver > 0) return 'silver';
+    if (cash > 0) return 'cash';
+    return fallbackType || 'cash';
+  }
+
+  function buildDuePillsHtml(gold, silver, cash, emptyLabel) {
+    const pills = [];
+    if (gold > 0) pills.push(`<span class="due-mini-pill due-mini-gold">${escapeHtml(formatWeight(gold))} ग्राम सोना</span>`);
+    if (silver > 0) pills.push(`<span class="due-mini-pill due-mini-silver">${escapeHtml(formatWeight(silver))} ग्राम चांदी</span>`);
+    if (cash > 0) pills.push(`<span class="due-mini-pill due-mini-cash">₹ ${escapeHtml(formatCash(cash))} नकद</span>`);
+    if (pills.length === 0) {
+      return `<span class="due-mini-pill due-mini-cash">${escapeHtml(emptyLabel || 'कोई बकाया नहीं (₹ 0)')}</span>`;
+    }
+    return pills.join('');
+  }
+
+  function getRecordBalance(rec) {
+    const d = getActiveDues(rec);
+    return {
+      gold: roundWeight(d.gold),
+      silver: roundWeight(d.silver),
+      cash: roundCash(d.cash)
+    };
+  }
+
+  function hasAnyBalance(bal) {
+    return bal.gold > 0 || bal.silver > 0 || bal.cash > 0;
+  }
+
   function formatWeight(num) {
-    const rounded = Math.round(num * 1000) / 1000;
+    const rounded = roundWeight(num);
     if (Number.isInteger(rounded)) return rounded.toLocaleString('en-IN');
     const fixed = rounded.toFixed(3).replace(/\.?0+$/, '');
     const parts = fixed.split('.');
@@ -259,7 +358,7 @@
   }
 
   function formatCash(num) {
-    const rounded = Math.round(num * 100) / 100;
+    const rounded = roundCash(num);
     if (Number.isInteger(rounded)) return rounded.toLocaleString('en-IN');
     return rounded.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -367,7 +466,11 @@
     }
 
     const savedHistory = readJson(STORAGE_KEYS.history, []);
-    historyRecords = Array.isArray(savedHistory) ? savedHistory : [];
+    historyRecords = Array.isArray(savedHistory)
+      ? savedHistory.map((rec) => Object.assign({}, rec, {
+          transactions: Array.isArray(rec.transactions) ? rec.transactions : []
+        }))
+      : [];
 
     const savedPin = readJson(STORAGE_KEYS.pin, null);
     pinRecord = (savedPin && savedPin.salt && savedPin.hash) ? savedPin : null;
@@ -446,10 +549,36 @@
     });
   }
 
+  function hasShopProfileData() {
+    return Boolean(
+      (shopProfile.name && shopProfile.name.trim()) ||
+      (shopProfile.phone && shopProfile.phone.trim()) ||
+      (shopProfile.address && shopProfile.address.trim())
+    );
+  }
+
   function syncShopProfileInputs() {
     el.profileShopName.value = shopProfile.name || '';
     el.profileShopPhone.value = shopProfile.phone || '';
     el.profileShopAddress.value = shopProfile.address || '';
+    renderShopProfileSection();
+  }
+
+  function renderShopProfileSection() {
+    const hasData = hasShopProfileData();
+    const showEdit = !hasData || isEditingShopProfile;
+
+    el.shopProfileView.hidden = showEdit;
+    el.shopProfileEditForm.hidden = !showEdit;
+    el.editShopProfileBtn.hidden = showEdit;
+    el.cancelShopEditBtn.hidden = !hasData;
+
+    const phoneNorm = normalizePhone(shopProfile.phone);
+    el.viewShopName.textContent = shopProfile.name.trim() || 'दर्ज नहीं है';
+    el.viewShopPhone.textContent = phoneNorm.status === 'valid'
+      ? phoneNorm.display
+      : (shopProfile.phone.trim() || 'दर्ज नहीं है');
+    el.viewShopAddress.textContent = shopProfile.address.trim() || 'दर्ज नहीं है';
   }
 
   // =========================================================
@@ -597,7 +726,22 @@
         refNo: state.refNo,
         status: 'pending',
         createdAt: nowIso,
-        remindedAt: ''
+        remindedAt: '',
+        transactions: [{
+          id: `tx-${Date.now()}`,
+          type: 'add',
+          gold: roundWeight(dues.gold),
+          silver: roundWeight(dues.silver),
+          cash: roundCash(dues.cash),
+          date: state.dueDate || getTodayLocalISO(),
+          note: 'शुरुआती बकाया',
+          balanceAfter: {
+            gold: roundWeight(dues.gold),
+            silver: roundWeight(dues.silver),
+            cash: roundCash(dues.cash)
+          },
+          createdAt: nowIso
+        }]
       };
       historyRecords.unshift(existing);
     }
@@ -681,31 +825,28 @@
       el.historyList.innerHTML = '';
       el.historyEmptyState.hidden = false;
       if (historyRecords.length === 0) {
-        el.historyEmptyText.textContent = 'अभी कोई ग्राहक रिकॉर्ड सेव नहीं है। नया रिमाइंडर भेजते ही या "इतिहास में सेव करें" दबाने पर यहाँ दिखेगा।';
+        el.historyEmptyText.textContent = 'अभी कोई ग्राहक सेव नहीं है। ऊपर "+ नया ग्राहक" दबाएं या रिमाइंडर भेजते ही यहाँ अपने आप जुड़ जाएगा।';
       } else {
-        el.historyEmptyText.textContent = 'इस खोज या फिल्टर के लिए कोई रिकॉर्ड नहीं मिला।';
+        el.historyEmptyText.textContent = 'इस खोज या फिल्टर के लिए कोई ग्राहक नहीं मिला।';
       }
       return;
     }
 
     el.historyEmptyState.hidden = true;
     el.historyList.innerHTML = filtered.map((rec) => {
-      const dues = getActiveDues(rec);
-      const isPaid = rec.status === 'paid';
+      const dues = getRecordBalance(rec);
+      const isPaid = rec.status === 'paid' || !hasAnyBalance(dues);
       const title = rec.customerName ? escapeHtml(rec.customerName) : 'बिना नाम का ग्राहक';
       const phone = normalizePhone(rec.mobileNumber);
       const mobileText = phone.status === 'valid' ? phone.display : (rec.mobileNumber || '');
-
-      const duePills = [];
-      if (dues.gold > 0) duePills.push(`<span class="due-mini-pill due-mini-gold">${escapeHtml(formatWeight(dues.gold))} ग्राम सोना</span>`);
-      if (dues.silver > 0) duePills.push(`<span class="due-mini-pill due-mini-silver">${escapeHtml(formatWeight(dues.silver))} ग्राम चांदी</span>`);
-      if (dues.cash > 0) duePills.push(`<span class="due-mini-pill due-mini-cash">₹ ${escapeHtml(formatCash(dues.cash))} नकद</span>`);
+      const txCount = Array.isArray(rec.transactions) ? rec.transactions.length : 0;
 
       const metaParts = [];
       metaParts.push(`दिनांक: ${escapeHtml(formatDateDDMMYYYY(rec.dueDate))}`);
       if (mobileText) metaParts.push(`मोबाइल: ${escapeHtml(mobileText)}`);
       if (rec.customerAddress) metaParts.push(`पता: ${escapeHtml(rec.customerAddress)}`);
       if (rec.remindedAt) metaParts.push(`अंतिम रिमाइंडर: ${escapeHtml(formatDateDDMMYYYY(rec.remindedAt.slice(0, 10)))}`);
+      if (txCount > 0) metaParts.push(`लेनदेन: ${txCount}`);
 
       const isConfirmingDelete = confirmDeleteId === rec.id;
 
@@ -721,15 +862,14 @@
             </span>
           </div>
 
-          <div class="history-due-pills">${duePills.join('')}</div>
+          <div class="history-due-pills">${buildDuePillsHtml(dues.gold, dues.silver, dues.cash, 'पूरा जमा हो गया')}</div>
 
           <div class="history-meta">${metaParts.map((p) => `<span>${p}</span>`).join('')}</div>
 
           <div class="history-actions">
-            <button type="button" class="h-btn h-btn-primary" data-action="load" data-id="${escapeHtml(rec.id)}">दोबारा खोलें</button>
-            <button type="button" class="h-btn ${isPaid ? '' : 'h-btn-success'}" data-action="toggle-status" data-id="${escapeHtml(rec.id)}">
-              ${isPaid ? 'फिर से बाकी करें' : 'जमा मार्क करें'}
-            </button>
+            <button type="button" class="h-btn h-btn-primary" data-action="manage-balance" data-id="${escapeHtml(rec.id)}">जोड़ें / जमा / अपडेट</button>
+            <button type="button" class="h-btn h-btn-success" data-action="load" data-id="${escapeHtml(rec.id)}">रिमाइंडर खोलें</button>
+            <button type="button" class="h-btn" data-action="edit-customer" data-id="${escapeHtml(rec.id)}">एडिट करें</button>
             ${isConfirmingDelete
               ? `<button type="button" class="h-btn h-btn-danger" data-action="confirm-delete" data-id="${escapeHtml(rec.id)}">हाँ, हटाएं</button>
                  <button type="button" class="h-btn" data-action="cancel-delete" data-id="${escapeHtml(rec.id)}">रद्द</button>`
@@ -762,6 +902,366 @@
     renderReminderTab();
     switchTab('reminder');
     showToast('ग्राहक का रिकॉर्ड फॉर्म में खुल गया है।');
+  }
+
+  function syncDraftIfActiveCustomer(rec) {
+    if (!rec || state.activeRecordId !== rec.id) return;
+    state.customerName = rec.customerName || '';
+    state.customerAddress = rec.customerAddress || '';
+    state.mobileNumber = rec.mobileNumber || '';
+    state.dueType = rec.dueType || 'gold';
+    state.goldWeight = rec.goldWeight || '';
+    state.silverWeight = rec.silverWeight || '';
+    state.cashAmount = rec.cashAmount || '';
+    state.dueDate = rec.dueDate || getTodayLocalISO();
+    syncInputsFromState();
+    saveDraft();
+    renderReminderTab();
+  }
+
+  // =========================================================
+  // ग्राहक जोड़ें / एडिट करें मोडल
+  // =========================================================
+  function openCustomerEditModal(recordId) {
+    editingCustomerId = recordId || null;
+    const rec = editingCustomerId ? historyRecords.find((r) => r.id === editingCustomerId) : null;
+    el.customerEditError.hidden = true;
+    el.customerEditError.textContent = '';
+
+    if (rec) {
+      el.customerEditModalTitle.textContent = 'ग्राहक की जानकारी बदलें';
+      el.customerEditModalSub.textContent = `संदर्भ क्र.: ${rec.refNo || '—'}`;
+      el.saveCustomerEditBtn.textContent = 'बदलाव सेव करें';
+      el.editCustomerName.value = rec.customerName || '';
+      el.editCustomerMobile.value = rec.mobileNumber || '';
+      el.editCustomerAddress.value = rec.customerAddress || '';
+      el.initialBalanceBox.hidden = true;
+    } else {
+      el.customerEditModalTitle.textContent = 'नया ग्राहक जोड़ें';
+      el.customerEditModalSub.textContent = 'ग्राहक का विवरण और चाहें तो शुरुआती बकाया भरें।';
+      el.saveCustomerEditBtn.textContent = 'ग्राहक सेव करें';
+      el.editCustomerName.value = '';
+      el.editCustomerMobile.value = '';
+      el.editCustomerAddress.value = '';
+      el.initGoldInput.value = '';
+      el.initSilverInput.value = '';
+      el.initCashInput.value = '';
+      el.initialBalanceBox.hidden = false;
+    }
+
+    el.customerEditModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => el.editCustomerName.focus(), 50);
+  }
+
+  function closeCustomerEditModal() {
+    el.customerEditModal.hidden = true;
+    document.body.style.overflow = '';
+    editingCustomerId = null;
+  }
+
+  function handleSaveCustomerEdit(e) {
+    e.preventDefault();
+    const name = el.editCustomerName.value.trim();
+    const mobile = normalizeDigits(el.editCustomerMobile.value).trim();
+    const address = el.editCustomerAddress.value.trim();
+
+    if (!name && !mobile && !address) {
+      el.customerEditError.textContent = 'कृपया कम से कम नाम, मोबाइल नंबर या पता दर्ज करें।';
+      el.customerEditError.hidden = false;
+      return;
+    }
+
+    if (mobile) {
+      const check = normalizePhone(mobile);
+      if (check.status === 'invalid') {
+        el.customerEditError.textContent = 'कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।';
+        el.customerEditError.hidden = false;
+        return;
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+
+    if (editingCustomerId) {
+      const rec = historyRecords.find((r) => r.id === editingCustomerId);
+      if (rec) {
+        rec.customerName = name;
+        rec.mobileNumber = mobile;
+        rec.customerAddress = address;
+        rec.updatedAt = nowIso;
+        saveHistoryLocal();
+        syncDraftIfActiveCustomer(rec);
+        renderHistory();
+        showToast('ग्राहक की जानकारी अपडेट हो गई है।');
+      }
+    } else {
+      const gold = roundWeight(parsePositiveAmount(el.initGoldInput.value));
+      const silver = roundWeight(parsePositiveAmount(el.initSilverInput.value));
+      const cash = roundCash(parsePositiveAmount(el.initCashInput.value));
+      const hasBal = gold > 0 || silver > 0 || cash > 0;
+      const today = getTodayLocalISO();
+      const refNo = generateRefNo(today, false);
+
+      const newRec = {
+        id: createRecordId(),
+        refNo,
+        shopName: shopProfile.name || state.shopName.trim() || '',
+        customerName: name,
+        customerAddress: address,
+        mobileNumber: mobile,
+        dueType: deriveDueType(gold, silver, cash, 'cash'),
+        goldWeight: amountToInputStr(gold, 3),
+        silverWeight: amountToInputStr(silver, 3),
+        cashAmount: amountToInputStr(cash, 2),
+        dueDate: today,
+        status: hasBal ? 'pending' : 'paid',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        remindedAt: '',
+        transactions: hasBal ? [{
+          id: `tx-${Date.now()}`,
+          type: 'add',
+          gold,
+          silver,
+          cash,
+          date: today,
+          note: 'शुरुआती बकाया',
+          balanceAfter: { gold, silver, cash },
+          createdAt: nowIso
+        }] : []
+      };
+      historyRecords.unshift(newRec);
+      saveHistoryLocal();
+      renderHistory();
+      showToast('नया ग्राहक सूची में जोड़ दिया गया है।');
+    }
+
+    closeCustomerEditModal();
+  }
+
+  // =========================================================
+  // बकाया जोड़ें / जमा / अपडेट और लेनदेन इतिहास मोडल
+  // =========================================================
+  function openBalanceModal(recordId) {
+    const rec = historyRecords.find((r) => r.id === recordId);
+    if (!rec) return;
+    balanceCustomerId = recordId;
+    balanceMode = 'add';
+
+    el.balanceModalTitle.textContent = rec.customerName || 'बिना नाम का ग्राहक';
+    const phone = normalizePhone(rec.mobileNumber);
+    const subParts = [rec.refNo || ''];
+    if (phone.status === 'valid') subParts.push(phone.display);
+    else if (rec.mobileNumber) subParts.push(rec.mobileNumber);
+    el.balanceCustomerInfo.textContent = subParts.filter(Boolean).join(' • ') || 'बकाया प्रबंधन';
+
+    el.balDateInput.value = getTodayLocalISO();
+    el.balNoteInput.value = '';
+    el.balanceError.hidden = true;
+    el.balanceError.textContent = '';
+
+    renderBalanceModalState();
+    el.balanceModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeBalanceModal() {
+    el.balanceModal.hidden = true;
+    document.body.style.overflow = '';
+    balanceCustomerId = null;
+  }
+
+  function setBalanceMode(mode) {
+    balanceMode = mode;
+    el.balanceError.hidden = true;
+    renderBalanceModalState();
+  }
+
+  function computeProjectedBalance(cur, goldIn, silverIn, cashIn) {
+    if (balanceMode === 'add') {
+      return {
+        gold: roundWeight(cur.gold + goldIn),
+        silver: roundWeight(cur.silver + silverIn),
+        cash: roundCash(cur.cash + cashIn)
+      };
+    }
+    if (balanceMode === 'deposit') {
+      return {
+        gold: roundWeight(cur.gold - goldIn),
+        silver: roundWeight(cur.silver - silverIn),
+        cash: roundCash(cur.cash - cashIn)
+      };
+    }
+    return {
+      gold: roundWeight(goldIn),
+      silver: roundWeight(silverIn),
+      cash: roundCash(cashIn)
+    };
+  }
+
+  function updateBalancePreview() {
+    const rec = historyRecords.find((r) => r.id === balanceCustomerId);
+    if (!rec) return;
+    const cur = getRecordBalance(rec);
+    const goldIn = parsePositiveAmount(el.balGoldInput.value);
+    const silverIn = parsePositiveAmount(el.balSilverInput.value);
+    const cashIn = parsePositiveAmount(el.balCashInput.value);
+    const next = computeProjectedBalance(cur, goldIn, silverIn, cashIn);
+
+    if (balanceMode === 'deposit' && (next.gold < 0 || next.silver < 0 || next.cash < 0)) {
+      el.balancePreviewPills.innerHTML = '<span class="due-mini-pill" style="background:#FDEEEC;color:#A33128;">जमा राशि मौजूदा बकाया से अधिक है!</span>';
+      return;
+    }
+    el.balancePreviewPills.innerHTML = buildDuePillsHtml(next.gold, next.silver, next.cash, 'पूरा जमा हो जाएगा (₹ 0)');
+  }
+
+  function renderBalanceModalState() {
+    const rec = historyRecords.find((r) => r.id === balanceCustomerId);
+    if (!rec) return;
+    const cur = getRecordBalance(rec);
+
+    el.balanceCurrentPills.innerHTML = buildDuePillsHtml(cur.gold, cur.silver, cur.cash, 'कोई बकाया नहीं (₹ 0)');
+
+    el.balModeBtns.forEach((btn) => {
+      const active = btn.dataset.mode === balanceMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    el.balanceSubmitBtn.classList.remove('mode-add', 'mode-deposit');
+    if (balanceMode === 'add') {
+      el.balanceModeHint.textContent = 'मौजूदा बकाया में नया बकाया जोड़ें।';
+      el.fillFullDueBtn.hidden = true;
+      el.balGoldInput.value = '';
+      el.balSilverInput.value = '';
+      el.balCashInput.value = '';
+      el.balanceSubmitBtn.textContent = 'बकाया जोड़ें';
+      el.balanceSubmitBtn.classList.add('mode-add');
+    } else if (balanceMode === 'deposit') {
+      el.balanceModeHint.textContent = 'प्राप्त हुआ सोना, चांदी या नकद जमा दर्ज करें।';
+      el.fillFullDueBtn.hidden = !hasAnyBalance(cur);
+      el.balGoldInput.value = '';
+      el.balSilverInput.value = '';
+      el.balCashInput.value = '';
+      el.balanceSubmitBtn.textContent = 'जमा दर्ज करें';
+      el.balanceSubmitBtn.classList.add('mode-deposit');
+    } else {
+      el.balanceModeHint.textContent = 'नया कुल बकाया सीधे बदलकर सेव करें।';
+      el.fillFullDueBtn.hidden = true;
+      el.balGoldInput.value = amountToInputStr(cur.gold, 3);
+      el.balSilverInput.value = amountToInputStr(cur.silver, 3);
+      el.balCashInput.value = amountToInputStr(cur.cash, 2);
+      el.balanceSubmitBtn.textContent = 'बकाया अपडेट करें';
+    }
+
+    updateBalancePreview();
+    renderLedger(rec);
+  }
+
+  function renderLedger(rec) {
+    const txs = Array.isArray(rec.transactions) ? rec.transactions : [];
+    if (txs.length === 0) {
+      el.ledgerList.innerHTML = '';
+      el.ledgerEmpty.hidden = false;
+      return;
+    }
+    el.ledgerEmpty.hidden = true;
+    el.ledgerList.innerHTML = txs.map((tx) => {
+      const typeLabel = tx.type === 'deposit' ? 'जमा' : (tx.type === 'update' ? 'अपडेट' : 'जोड़ा गया');
+      const typeClass = tx.type === 'deposit' ? 'tx-deposit' : (tx.type === 'update' ? 'tx-update' : 'tx-add');
+      const parts = [];
+      if (tx.gold > 0) parts.push(`${formatWeight(tx.gold)} ग्राम सोना`);
+      if (tx.silver > 0) parts.push(`${formatWeight(tx.silver)} ग्राम चांदी`);
+      if (tx.cash > 0) parts.push(`₹ ${formatCash(tx.cash)} नकद`);
+      const amountLine = parts.length ? parts.join(' • ') : '₹ 0 (सब जमा)';
+
+      const afterParts = [];
+      if (tx.balanceAfter) {
+        if (tx.balanceAfter.gold > 0) afterParts.push(`${formatWeight(tx.balanceAfter.gold)} ग्राम सोना`);
+        if (tx.balanceAfter.silver > 0) afterParts.push(`${formatWeight(tx.balanceAfter.silver)} ग्राम चांदी`);
+        if (tx.balanceAfter.cash > 0) afterParts.push(`₹ ${formatCash(tx.balanceAfter.cash)}`);
+      }
+
+      return `
+        <div class="ledger-row">
+          <div class="ledger-row-top">
+            <span class="tx-badge ${typeClass}">${typeLabel}</span>
+            <span class="ledger-date">${escapeHtml(formatDateDDMMYYYY(tx.date))}</span>
+          </div>
+          <div class="ledger-amounts">${escapeHtml(amountLine)}</div>
+          ${tx.note ? `<div class="ledger-note">टिप्पणी: ${escapeHtml(tx.note)}</div>` : ''}
+          <div class="ledger-after">बाद में बाकी: ${afterParts.length ? escapeHtml(afterParts.join(' • ')) : '₹ 0 (जमा हो गया)'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function handleBalanceSubmit(e) {
+    e.preventDefault();
+    const rec = historyRecords.find((r) => r.id === balanceCustomerId);
+    if (!rec) return;
+
+    const cur = getRecordBalance(rec);
+    const goldIn = roundWeight(parsePositiveAmount(el.balGoldInput.value));
+    const silverIn = roundWeight(parsePositiveAmount(el.balSilverInput.value));
+    const cashIn = roundCash(parsePositiveAmount(el.balCashInput.value));
+    const txDate = el.balDateInput.value || getTodayLocalISO();
+    const note = el.balNoteInput.value.trim();
+
+    if ((balanceMode === 'add' || balanceMode === 'deposit') && goldIn === 0 && silverIn === 0 && cashIn === 0) {
+      el.balanceError.textContent = balanceMode === 'add'
+        ? 'जोड़ने के लिए कम से कम एक राशि या वजन दर्ज करें।'
+        : 'जमा करने के लिए कम से कम एक राशि या वजन दर्ज करें।';
+      el.balanceError.hidden = false;
+      return;
+    }
+
+    const next = computeProjectedBalance(cur, goldIn, silverIn, cashIn);
+    if (balanceMode === 'deposit' && (next.gold < 0 || next.silver < 0 || next.cash < 0)) {
+      el.balanceError.textContent = 'जमा राशि मौजूदा बकाया से अधिक नहीं हो सकती।';
+      el.balanceError.hidden = false;
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    rec.goldWeight = amountToInputStr(next.gold, 3);
+    rec.silverWeight = amountToInputStr(next.silver, 3);
+    rec.cashAmount = amountToInputStr(next.cash, 2);
+    rec.dueType = deriveDueType(next.gold, next.silver, next.cash, rec.dueType);
+    rec.dueDate = txDate;
+    rec.status = hasAnyBalance(next) ? 'pending' : 'paid';
+    rec.updatedAt = nowIso;
+
+    if (!Array.isArray(rec.transactions)) rec.transactions = [];
+    rec.transactions.unshift({
+      id: `tx-${Date.now()}`,
+      type: balanceMode,
+      gold: balanceMode === 'update' ? next.gold : goldIn,
+      silver: balanceMode === 'update' ? next.silver : silverIn,
+      cash: balanceMode === 'update' ? next.cash : cashIn,
+      date: txDate,
+      note,
+      balanceAfter: { gold: next.gold, silver: next.silver, cash: next.cash },
+      createdAt: nowIso
+    });
+
+    historyRecords.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    saveHistoryLocal();
+    syncDraftIfActiveCustomer(rec);
+    renderHistory();
+
+    el.balNoteInput.value = '';
+    el.balanceError.hidden = true;
+    renderBalanceModalState();
+
+    if (balanceMode === 'add') {
+      showToast('नया बकाया जोड़ दिया गया है।');
+    } else if (balanceMode === 'deposit') {
+      showToast(hasAnyBalance(next) ? 'जमा राशि दर्ज हो गई है।' : 'पूरा बकाया जमा हो गया!');
+    } else {
+      showToast('बकाया अपडेट हो गया है।');
+    }
   }
 
   // =========================================================
@@ -1717,6 +2217,59 @@
       showToast('सारी जानकारी साफ कर दी गई है।');
     });
 
+    // ग्राहक सूची, जोड़ें/एडिट, बकाया अपडेट/जमा
+    el.openAddCustomerBtn.addEventListener('click', () => openCustomerEditModal(null));
+    el.closeCustomerEditModal.addEventListener('click', closeCustomerEditModal);
+    el.cancelCustomerEditBtn.addEventListener('click', closeCustomerEditModal);
+    el.customerEditModal.addEventListener('click', (e) => {
+      if (e.target === el.customerEditModal) closeCustomerEditModal();
+    });
+    el.editCustomerMobile.addEventListener('input', (e) => {
+      const normalized = normalizeDigits(e.target.value).replace(/[^\d+\s-]/g, '');
+      if (normalized !== e.target.value) e.target.value = normalized;
+    });
+    [el.initGoldInput, el.initSilverInput].forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        const cleaned = sanitizeDecimalInput(e.target.value, 3);
+        if (cleaned !== e.target.value) e.target.value = cleaned;
+      });
+    });
+    el.initCashInput.addEventListener('input', (e) => {
+      const cleaned = sanitizeDecimalInput(e.target.value, 2);
+      if (cleaned !== e.target.value) e.target.value = cleaned;
+    });
+    el.customerEditForm.addEventListener('submit', handleSaveCustomerEdit);
+
+    el.closeBalanceModal.addEventListener('click', closeBalanceModal);
+    el.balanceModal.addEventListener('click', (e) => {
+      if (e.target === el.balanceModal) closeBalanceModal();
+    });
+    el.balModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setBalanceMode(btn.dataset.mode));
+    });
+    el.fillFullDueBtn.addEventListener('click', () => {
+      const rec = historyRecords.find((r) => r.id === balanceCustomerId);
+      if (!rec) return;
+      const cur = getRecordBalance(rec);
+      el.balGoldInput.value = amountToInputStr(cur.gold, 3);
+      el.balSilverInput.value = amountToInputStr(cur.silver, 3);
+      el.balCashInput.value = amountToInputStr(cur.cash, 2);
+      updateBalancePreview();
+    });
+    [el.balGoldInput, el.balSilverInput].forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        const cleaned = sanitizeDecimalInput(e.target.value, 3);
+        if (cleaned !== e.target.value) e.target.value = cleaned;
+        updateBalancePreview();
+      });
+    });
+    el.balCashInput.addEventListener('input', (e) => {
+      const cleaned = sanitizeDecimalInput(e.target.value, 2);
+      if (cleaned !== e.target.value) e.target.value = cleaned;
+      updateBalancePreview();
+    });
+    el.balanceForm.addEventListener('submit', handleBalanceSubmit);
+
     // इतिहास खोज, फिल्टर और कार्ड एक्शन
     el.historySearch.addEventListener('input', (e) => {
       historySearchQuery = e.target.value;
@@ -1737,14 +2290,12 @@
       const rec = historyRecords.find((r) => r.id === id);
       if (!rec) return;
 
-      if (action === 'load') {
+      if (action === 'manage-balance') {
+        openBalanceModal(id);
+      } else if (action === 'edit-customer') {
+        openCustomerEditModal(id);
+      } else if (action === 'load') {
         loadRecordIntoForm(id);
-      } else if (action === 'toggle-status') {
-        rec.status = rec.status === 'paid' ? 'pending' : 'paid';
-        rec.updatedAt = new Date().toISOString();
-        saveHistoryLocal();
-        renderHistory();
-        showToast(rec.status === 'paid' ? 'बकाया "जमा हो गया" मार्क किया गया।' : 'रिकॉर्ड फिर से "बाकी" किया गया।');
       } else if (action === 'ask-delete') {
         confirmDeleteId = id;
         renderHistory();
@@ -1762,14 +2313,25 @@
         confirmDeleteId = null;
         saveHistoryLocal();
         renderHistory();
-        showToast('रिकॉर्ड हटा दिया गया।');
+        showToast('ग्राहक हटा दिया गया।');
       }
     });
 
-    // दुकान प्रोफाइल सेव
+    // दुकान प्रोफाइल देखें / एडिट / सेव
     el.profileShopPhone.addEventListener('input', (e) => {
       const normalized = normalizeDigits(e.target.value).replace(/[^\d+\s-]/g, '');
       if (normalized !== e.target.value) e.target.value = normalized;
+    });
+    const openShopEdit = () => {
+      isEditingShopProfile = true;
+      syncShopProfileInputs();
+      setTimeout(() => el.profileShopName.focus(), 50);
+    };
+    el.editShopProfileBtn.addEventListener('click', openShopEdit);
+    el.editShopProfileBigBtn.addEventListener('click', openShopEdit);
+    el.cancelShopEditBtn.addEventListener('click', () => {
+      isEditingShopProfile = false;
+      syncShopProfileInputs();
     });
     el.saveShopProfileBtn.addEventListener('click', () => {
       shopProfile = {
@@ -1777,9 +2339,10 @@
         phone: el.profileShopPhone.value.trim(),
         address: el.profileShopAddress.value.trim()
       };
+      isEditingShopProfile = false;
       saveShopProfileLocal(true);
       renderReminderTab();
-      showToast('दुकान की जानकारी सेव हो गई — अब हर PDF में दिखेगी।');
+      showToast('दुकान की जानकारी अपडेट हो गई — अब हर PDF में दिखेगी।');
     });
 
     // PIN लॉक सेटअप
@@ -1913,7 +2476,10 @@
       if (e.target === el.pdfModal) closePdfModal();
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !el.pdfModal.hidden) closePdfModal();
+      if (e.key !== 'Escape') return;
+      if (!el.pdfModal.hidden) closePdfModal();
+      else if (!el.customerEditModal.hidden) closeCustomerEditModal();
+      else if (!el.balanceModal.hidden) closeBalanceModal();
     });
   }
 
