@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#3E2723">
-  <meta name="description" content="बकाया रिमाइंडर - ग्राहकों को WhatsApp, SMS, सीधे कॉल और हिंदी PDF द्वारा भुगतान का रिमाइंडर तुरंत भेजें।">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="बकाया रिमाइंडर - ग्राहकों को WhatsApp, SMS, सीधे कॉल और हिंदी PDF द्वारा भुगतान रिमाइंडर भेजें।">
   <title>बकाया रिमाइंडर</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.json">
@@ -25,338 +28,595 @@
         </div>
         <div class="brand-text">
           <h1>बकाया रिमाइंडर</h1>
-          <p>WhatsApp, SMS, कॉल और हिंदी PDF द्वारा तुरंत भुगतान रिमाइंडर भेजें</p>
+          <p>WhatsApp, SMS, कॉल और हिंदी PDF द्वारा तुरंत भुगतान रिमाइंडर</p>
         </div>
       </div>
-      <div class="privacy-badge" role="status">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 3l7 3v6c0 4.6-3 8.1-7 9-4-0.9-7-4.4-7-9V6l7-3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M9.5 12.2l1.8 1.8 3.6-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>आपका डेटा केवल इसी डिवाइस में सुरक्षित रहता है</span>
+
+      <div class="header-right">
+        <div class="sync-status-pill" id="headerSyncPill" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="headerSyncText">लोकल सेव</span>
+        </div>
+        <button type="button" class="header-lock-btn" id="lockNowHeaderBtn" hidden aria-label="ऐप लॉक करें">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.9"/>
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <!-- मुख्य सामग्री -->
-    <main class="main-grid">
-      <!-- बायां भाग: ग्राहक की जानकारी फॉर्म -->
-      <section class="card form-card" aria-labelledby="form-heading">
+    <!-- डेस्कटॉप टैब नेविगेशन -->
+    <nav class="desktop-tabs" aria-label="मुख्य अनुभाग">
+      <button type="button" class="tab-btn is-active" data-tab="reminder" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>नया रिमाइंडर</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="history" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>ग्राहक इतिहास</span>
+        <span class="tab-badge" id="desktopPendingBadge" hidden>0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="settings" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 10l2-5h12l2 5M5 10v9h14v-9M9 19v-5h6v5" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+        </svg>
+        <span>दुकान / ऑनलाइन</span>
+      </button>
+    </nav>
+
+    <!-- =====================================================
+         टैब 1: नया रिमाइंडर
+         ===================================================== -->
+    <div class="tab-panel" id="tabReminder" data-panel="reminder">
+      <main class="main-grid">
+        <!-- बायां भाग: ग्राहक की जानकारी फॉर्म -->
+        <section class="card form-card" aria-labelledby="form-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="form-heading">ग्राहक की जानकारी</h2>
+              <p class="card-subtitle">व्यक्तिगत जानकारी वैकल्पिक है, कम से कम एक बकाया दर्ज करना जरूरी है।</p>
+            </div>
+            <span class="save-indicator" id="saveIndicator" aria-live="polite">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="saveIndicatorText">डेटा सेव है</span>
+            </span>
+          </div>
+
+          <div class="ref-strip">
+            <span class="ref-chip" id="currentRefBadge">संदर्भ क्र.: BR-—</span>
+            <span class="editing-pill" id="editingRecordPill" hidden>पुराना रिकॉर्ड खुला है</span>
+          </div>
+
+          <form id="reminderForm" novalidate autocomplete="off">
+            <div class="field-grid">
+              <div class="field-group">
+                <label for="shopName">
+                  दुकान का नाम
+                  <span class="optional-tag">वैकल्पिक</span>
+                </label>
+                <input
+                  type="text"
+                  id="shopName"
+                  name="shopName"
+                  maxlength="80"
+                  placeholder="जैसे: श्री गणेश ज्वैलर्स"
+                >
+              </div>
+
+              <div class="field-group">
+                <label for="customerName">
+                  ग्राहक का नाम
+                  <span class="optional-tag">वैकल्पिक</span>
+                </label>
+                <input
+                  type="text"
+                  id="customerName"
+                  name="customerName"
+                  maxlength="80"
+                  placeholder="जैसे: राजेश शर्मा"
+                >
+              </div>
+
+              <div class="field-group field-full">
+                <label for="customerAddress">
+                  ग्राहक का पता
+                  <span class="optional-tag">वैकल्पिक</span>
+                </label>
+                <textarea
+                  id="customerAddress"
+                  name="customerAddress"
+                  rows="2"
+                  maxlength="200"
+                  placeholder="जैसे: मुख्य बाजार, सर्राफा गली, जयपुर"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label for="mobileNumber">
+                  मोबाइल नंबर
+                  <span class="optional-tag">वैकल्पिक</span>
+                </label>
+                <div class="phone-input-wrap">
+                  <span class="phone-prefix" aria-hidden="true">+91</span>
+                  <input
+                    type="tel"
+                    id="mobileNumber"
+                    name="mobileNumber"
+                    inputmode="tel"
+                    maxlength="20"
+                    placeholder="9876543210"
+                    aria-describedby="mobileHint"
+                  >
+                </div>
+                <p class="field-hint" id="mobileHint" aria-live="polite">
+                  WhatsApp, SMS और कॉल के लिए 10 अंकों का मोबाइल नंबर दर्ज करें।
+                </p>
+              </div>
+
+              <div class="field-group">
+                <label for="dueDate">
+                  तारीख
+                  <span class="date-preview-pill" id="formattedDateBadge"></span>
+                  <button type="button" class="mini-today-btn" id="setTodayBtn" hidden>आज</button>
+                </label>
+                <input
+                  type="date"
+                  id="dueDate"
+                  name="dueDate"
+                >
+              </div>
+            </div>
+
+            <hr class="section-divider">
+
+            <!-- बकाया का प्रकार -->
+            <div class="field-group due-type-section">
+              <span class="field-label-heading" id="dueTypeLabel">बकाया का प्रकार <span class="required-tag">जरूरी</span></span>
+              <div class="due-type-grid" role="radiogroup" aria-labelledby="dueTypeLabel">
+                <label class="due-type-option">
+                  <input type="radio" name="dueType" value="gold" checked>
+                  <span class="due-type-tile">
+                    <span class="tile-icon tile-gold" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M5 17l2.5-9h9L19 17H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M8.5 11.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                      </svg>
+                    </span>
+                    <span class="tile-title">सोना</span>
+                  </span>
+                </label>
+
+                <label class="due-type-option">
+                  <input type="radio" name="dueType" value="silver">
+                  <span class="due-type-tile">
+                    <span class="tile-icon tile-silver" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/>
+                        <path d="M9.5 12h5M12 9.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                      </svg>
+                    </span>
+                    <span class="tile-title">चांदी</span>
+                  </span>
+                </label>
+
+                <label class="due-type-option">
+                  <input type="radio" name="dueType" value="cash">
+                  <span class="due-type-tile">
+                    <span class="tile-icon tile-cash" aria-hidden="true">₹</span>
+                    <span class="tile-title">नकद रुपये</span>
+                  </span>
+                </label>
+
+                <label class="due-type-option">
+                  <input type="radio" name="dueType" value="mixed">
+                  <span class="due-type-tile">
+                    <span class="tile-icon tile-mixed" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M12 4l7 4v8l-7 4-7-4V8l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M12 12l7-4M12 12v8M12 12L5 8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="tile-title">मिश्रित बकाया</span>
+                    <span class="tile-sub">सोना + चांदी + नकद</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <!-- बकाया मात्रा / राशि इनपुट बॉक्स -->
+            <div class="due-inputs-box" id="dueInputsBox">
+              <div class="due-field-wrap" id="goldFieldWrap">
+                <label for="goldWeight">बकाया वजन - सोना (ग्राम में)</label>
+                <div class="unit-input-wrap">
+                  <input
+                    type="text"
+                    id="goldWeight"
+                    name="goldWeight"
+                    inputmode="decimal"
+                    maxlength="12"
+                    placeholder="जैसे: 10.5"
+                    aria-describedby="dueError"
+                  >
+                  <span class="unit-badge unit-gold">ग्राम</span>
+                </div>
+              </div>
+
+              <div class="due-field-wrap" id="silverFieldWrap" hidden>
+                <label for="silverWeight">बकाया वजन - चांदी (ग्राम में)</label>
+                <div class="unit-input-wrap">
+                  <input
+                    type="text"
+                    id="silverWeight"
+                    name="silverWeight"
+                    inputmode="decimal"
+                    maxlength="12"
+                    placeholder="जैसे: 250"
+                    aria-describedby="dueError"
+                  >
+                  <span class="unit-badge unit-silver">ग्राम</span>
+                </div>
+              </div>
+
+              <div class="due-field-wrap" id="cashFieldWrap" hidden>
+                <label for="cashAmount">बकाया नकद राशि (रुपये में)</label>
+                <div class="unit-input-wrap unit-prefix-wrap">
+                  <span class="unit-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="text"
+                    id="cashAmount"
+                    name="cashAmount"
+                    inputmode="decimal"
+                    maxlength="14"
+                    placeholder="जैसे: 15000"
+                    aria-describedby="dueError"
+                  >
+                  <span class="unit-badge unit-cash">रुपये</span>
+                </div>
+              </div>
+
+              <p class="field-error" id="dueError" role="alert" aria-live="polite" hidden></p>
+            </div>
+
+            <!-- फॉर्म एक्शन लिंक -->
+            <div class="form-footer-row">
+              <div class="form-utility-links">
+                <button type="button" class="reset-link-btn" id="openResetConfirm">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M4 4v4.7h4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>नए ग्राहक के लिए फॉर्म साफ करें</span>
+                </button>
+                <button type="button" class="save-history-btn" id="saveHistoryBtn" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M6 4h11l3 3v13H4V4h2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                  </svg>
+                  <span>इतिहास में सेव करें</span>
+                </button>
+              </div>
+
+              <div class="reset-confirm-bar" id="resetConfirmBar" hidden>
+                <span class="reset-confirm-text">ग्राहक की भरी हुई जानकारी हटाएं? (दुकान प्रोफाइल व इतिहास सुरक्षित रहेगा)</span>
+                <div class="reset-confirm-actions">
+                  <button type="button" class="btn-chip btn-chip-danger" id="confirmClearCustomer">हाँ, नया ग्राहक</button>
+                  <button type="button" class="btn-chip" id="confirmClearAll">दुकान का नाम भी हटाएं</button>
+                  <button type="button" class="btn-chip btn-chip-ghost" id="cancelReset">रद्द करें</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- दायां भाग: मैसेज प्रीव्यू और चार मुख्य बटन -->
+        <section class="side-column" aria-label="रिमाइंडर मैसेज और भेजने के विकल्प">
+          <!-- मैसेज प्रीव्यू कार्ड -->
+          <div class="card preview-card">
+            <div class="card-header preview-header">
+              <div class="card-title-group">
+                <h2>तैयार रिमाइंडर मैसेज</h2>
+                <p class="card-subtitle">जानकारी भरते ही यह मैसेज अपने आप अपडेट होता है।</p>
+              </div>
+              <button type="button" class="copy-btn" id="copyMessageBtn" disabled aria-label="मैसेज कॉपी करें">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span id="copyBtnText">कॉपी करें</span>
+              </button>
+            </div>
+
+            <div class="message-bubble-wrap">
+              <div class="message-bubble" id="messagePreview" role="region" aria-live="polite" aria-label="रिमाइंडर मैसेज प्रीव्यू">
+                <p class="message-empty-state" id="messageEmptyState">
+                  रिमाइंडर मैसेज देखने के लिए कृपया कम से कम एक बकाया (सोना, चांदी या नकद) दर्ज करें।
+                </p>
+                <pre class="message-text" id="messageText" hidden></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- चार मुख्य बटन -->
+          <div class="card actions-card">
+            <h2 class="actions-heading">रिमाइंडर भेजें</h2>
+            <p class="actions-status-note" id="actionsStatusNote" aria-live="polite"></p>
+
+            <div class="action-buttons-grid">
+              <button type="button" class="action-btn btn-whatsapp" id="whatsappBtn" disabled>
+                <span class="action-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 19.05 4.9 9.83 9.83 0 0 0 12.04 2zm0 18.14h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.37c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.83c0-4.54-3.7 8.22-8.25 8.22zm4.52-6.16c-.25-.12-1.47-.72-1.7-.8-.22-.09-.39-.13-.56.12-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.16.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.02 2.57c.12.16 1.75 2.67 4.24 3.75.59.25 1.05.41 1.41.52.6.19 1.14.16 1.56.1.48-.07 1.47-.6 1.68-1.18.2-.58.2-1.08.14-1.18-.06-.1-.23-.16-.48-.29z"/>
+                  </svg>
+                </span>
+                <span class="action-text">
+                  <strong>WhatsApp रिमाइंडर</strong>
+                  <small>WhatsApp में तैयार मैसेज खोलें</small>
+                </span>
+              </button>
+
+              <button type="button" class="action-btn btn-sms" id="smsBtn" disabled>
+                <span class="action-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                    <path d="M8 9.5h8M8 13h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="action-text">
+                  <strong>SMS रिमाइंडर</strong>
+                  <small>SMS ऐप में नंबर और मैसेज भरें</small>
+                </span>
+              </button>
+
+              <button type="button" class="action-btn btn-call" id="callBtn" disabled>
+                <span class="action-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M6.6 3.5h2.9l1.3 4.2-2 1.6a13.2 13.2 0 0 0 5.9 5.9l1.6-2 4.2 1.3v2.9A2.6 2.6 0 0 1 17.9 20 14.9 14.9 0 0 1 4 6.1a2.6 2.6 0 0 1 2.6-2.6z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="action-text">
+                  <strong>सीधे कॉल करें</strong>
+                  <small>फोन डायलर में नंबर खोलें</small>
+                </span>
+              </button>
+
+              <button type="button" class="action-btn btn-pdf" id="pdfBtn" disabled>
+                <span class="action-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M6 3h8l4 4v14H6V3z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                    <path d="M14 3v4h4M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="action-text">
+                  <strong>PDF बनाएं और शेयर करें</strong>
+                  <small>हिंदी PDF डाउनलोड व WhatsApp पर शेयर</small>
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- =====================================================
+         टैब 2: ग्राहक इतिहास और खोज
+         ===================================================== -->
+    <div class="tab-panel" id="tabHistory" data-panel="history" hidden>
+      <section class="card history-card" aria-labelledby="history-heading">
         <div class="card-header">
           <div class="card-title-group">
-            <h2 id="form-heading">ग्राहक की जानकारी</h2>
-            <p class="card-subtitle">व्यक्तिगत जानकारी वैकल्पिक है, कम से कम एक बकाया दर्ज करना जरूरी है।</p>
+            <h2 id="history-heading">ग्राहक इतिहास</h2>
+            <p class="card-subtitle">भेजे या सेव किए गए सभी ग्राहकों को खोजें और एक टैप में दोबारा खोलें।</p>
           </div>
-          <span class="save-indicator" id="saveIndicator" aria-live="polite">
+        </div>
+
+        <!-- सारांश पट्टी -->
+        <div class="summary-strip" id="historySummary">
+          <div class="summary-box">
+            <span class="summary-label">बाकी ग्राहक</span>
+            <strong class="summary-value" id="summaryPendingCount">0</strong>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">नकद बाकी</span>
+            <strong class="summary-value" id="summaryPendingCash">₹ 0</strong>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">सोना बाकी</span>
+            <strong class="summary-value" id="summaryPendingGold">0 ग्राम</strong>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label">चांदी बाकी</span>
+            <strong class="summary-value" id="summaryPendingSilver">0 ग्राम</strong>
+          </div>
+        </div>
+
+        <!-- खोज व फिल्टर -->
+        <div class="history-toolbar">
+          <div class="search-input-wrap">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.9"/>
+              <path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
             </svg>
-            <span id="saveIndicatorText">डेटा सेव है</span>
-          </span>
+            <input
+              type="search"
+              id="historySearch"
+              placeholder="नाम, मोबाइल, पता या संदर्भ क्र. से खोजें..."
+              aria-label="ग्राहक खोजें"
+            >
+          </div>
+
+          <div class="filter-pills" role="group" aria-label="स्थिति फिल्टर">
+            <button type="button" class="filter-pill is-active" data-filter="all">सभी</button>
+            <button type="button" class="filter-pill" data-filter="pending">बाकी</button>
+            <button type="button" class="filter-pill" data-filter="paid">जमा हो गया</button>
+          </div>
         </div>
 
-        <form id="reminderForm" novalidate autocomplete="off">
-          <div class="field-grid">
-            <div class="field-group">
-              <label for="shopName">
-                दुकान का नाम
-                <span class="optional-tag">वैकल्पिक</span>
-              </label>
-              <input
-                type="text"
-                id="shopName"
-                name="shopName"
-                maxlength="80"
-                placeholder="जैसे: श्री गणेश ज्वैलर्स"
-              >
-            </div>
-
-            <div class="field-group">
-              <label for="customerName">
-                ग्राहक का नाम
-                <span class="optional-tag">वैकल्पिक</span>
-              </label>
-              <input
-                type="text"
-                id="customerName"
-                name="customerName"
-                maxlength="80"
-                placeholder="जैसे: राजेश शर्मा"
-              >
-            </div>
-
-            <div class="field-group field-full">
-              <label for="customerAddress">
-                ग्राहक का पता
-                <span class="optional-tag">वैकल्पिक</span>
-              </label>
-              <textarea
-                id="customerAddress"
-                name="customerAddress"
-                rows="2"
-                maxlength="200"
-                placeholder="जैसे: मुख्य बाजार, सर्राफा गली, जयपुर"
-              ></textarea>
-            </div>
-
-            <div class="field-group">
-              <label for="mobileNumber">
-                मोबाइल नंबर
-                <span class="optional-tag">वैकल्पिक</span>
-              </label>
-              <div class="phone-input-wrap">
-                <span class="phone-prefix" aria-hidden="true">+91</span>
-                <input
-                  type="tel"
-                  id="mobileNumber"
-                  name="mobileNumber"
-                  inputmode="tel"
-                  maxlength="20"
-                  placeholder="9876543210"
-                  aria-describedby="mobileHint"
-                >
-              </div>
-              <p class="field-hint" id="mobileHint" aria-live="polite">
-                WhatsApp, SMS और कॉल के लिए 10 अंकों का मोबाइल नंबर दर्ज करें।
-              </p>
-            </div>
-
-            <div class="field-group">
-              <label for="dueDate">
-                तारीख
-                <span class="date-preview-pill" id="formattedDateBadge"></span>
-              </label>
-              <input
-                type="date"
-                id="dueDate"
-                name="dueDate"
-              >
-            </div>
-          </div>
-
-          <hr class="section-divider">
-
-          <!-- बकाया का प्रकार -->
-          <div class="field-group due-type-section">
-            <span class="field-label-heading" id="dueTypeLabel">बकाया का प्रकार <span class="required-tag">जरूरी</span></span>
-            <div class="due-type-grid" role="radiogroup" aria-labelledby="dueTypeLabel">
-              <label class="due-type-option">
-                <input type="radio" name="dueType" value="gold" checked>
-                <span class="due-type-tile">
-                  <span class="tile-icon tile-gold" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <path d="M5 17l2.5-9h9L19 17H5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                      <path d="M8.5 11.5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                    </svg>
-                  </span>
-                  <span class="tile-title">सोना</span>
-                </span>
-              </label>
-
-              <label class="due-type-option">
-                <input type="radio" name="dueType" value="silver">
-                <span class="due-type-tile">
-                  <span class="tile-icon tile-silver" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/>
-                      <path d="M9.5 12h5M12 9.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                    </svg>
-                  </span>
-                  <span class="tile-title">चांदी</span>
-                </span>
-              </label>
-
-              <label class="due-type-option">
-                <input type="radio" name="dueType" value="cash">
-                <span class="due-type-tile">
-                  <span class="tile-icon tile-cash" aria-hidden="true">₹</span>
-                  <span class="tile-title">नकद रुपये</span>
-                </span>
-              </label>
-
-              <label class="due-type-option">
-                <input type="radio" name="dueType" value="mixed">
-                <span class="due-type-tile">
-                  <span class="tile-icon tile-mixed" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none">
-                      <path d="M12 4l7 4v8l-7 4-7-4V8l7-4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                      <path d="M12 12l7-4M12 12v8M12 12L5 8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-                    </svg>
-                  </span>
-                  <span class="tile-title">मिश्रित बकाया</span>
-                  <span class="tile-sub">सोना + चांदी + नकद</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <!-- बकाया मात्रा / राशि इनपुट बॉक्स -->
-          <div class="due-inputs-box" id="dueInputsBox">
-            <div class="due-field-wrap" id="goldFieldWrap">
-              <label for="goldWeight">बकाया वजन - सोना (ग्राम में)</label>
-              <div class="unit-input-wrap">
-                <input
-                  type="text"
-                  id="goldWeight"
-                  name="goldWeight"
-                  inputmode="decimal"
-                  maxlength="12"
-                  placeholder="जैसे: 10.5"
-                  aria-describedby="dueError"
-                >
-                <span class="unit-badge unit-gold">ग्राम</span>
-              </div>
-            </div>
-
-            <div class="due-field-wrap" id="silverFieldWrap" hidden>
-              <label for="silverWeight">बकाया वजन - चांदी (ग्राम में)</label>
-              <div class="unit-input-wrap">
-                <input
-                  type="text"
-                  id="silverWeight"
-                  name="silverWeight"
-                  inputmode="decimal"
-                  maxlength="12"
-                  placeholder="जैसे: 250"
-                  aria-describedby="dueError"
-                >
-                <span class="unit-badge unit-silver">ग्राम</span>
-              </div>
-            </div>
-
-            <div class="due-field-wrap" id="cashFieldWrap" hidden>
-              <label for="cashAmount">बकाया नकद राशि (रुपये में)</label>
-              <div class="unit-input-wrap unit-prefix-wrap">
-                <span class="unit-prefix" aria-hidden="true">₹</span>
-                <input
-                  type="text"
-                  id="cashAmount"
-                  name="cashAmount"
-                  inputmode="decimal"
-                  maxlength="14"
-                  placeholder="जैसे: 15000"
-                  aria-describedby="dueError"
-                >
-                <span class="unit-badge unit-cash">रुपये</span>
-              </div>
-            </div>
-
-            <p class="field-error" id="dueError" role="alert" aria-live="polite" hidden></p>
-          </div>
-
-          <!-- फॉर्म साफ करने का विकल्प -->
-          <div class="form-footer-row">
-            <button type="button" class="reset-link-btn" id="openResetConfirm">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M4 4v4.7h4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span>नए ग्राहक के लिए फॉर्म साफ करें</span>
-            </button>
-
-            <div class="reset-confirm-bar" id="resetConfirmBar" hidden>
-              <span class="reset-confirm-text">ग्राहक की भरी हुई जानकारी हटाएं? (दुकान का नाम सुरक्षित रहेगा)</span>
-              <div class="reset-confirm-actions">
-                <button type="button" class="btn-chip btn-chip-danger" id="confirmClearCustomer">हाँ, साफ करें</button>
-                <button type="button" class="btn-chip" id="confirmClearAll">सब हटाएं</button>
-                <button type="button" class="btn-chip btn-chip-ghost" id="cancelReset">रद्द करें</button>
-              </div>
-            </div>
-          </div>
-        </form>
+        <!-- रिकॉर्ड सूची -->
+        <div class="history-list" id="historyList"></div>
+        <div class="history-empty" id="historyEmptyState" hidden>
+          <p id="historyEmptyText">अभी कोई ग्राहक रिकॉर्ड सेव नहीं है। नया रिमाइंडर भेजते ही या "इतिहास में सेव करें" दबाने पर यहाँ दिखेगा।</p>
+        </div>
       </section>
+    </div>
 
-      <!-- दायां भाग: मैसेज प्रीव्यू और चार मुख्य बटन -->
-      <section class="side-column" aria-label="रिमाइंडर मैसेज और भेजने के विकल्प">
-        <!-- मैसेज प्रीव्यू कार्ड -->
-        <div class="card preview-card">
-          <div class="card-header preview-header">
+    <!-- =====================================================
+         टैब 3: दुकान प्रोफाइल, PIN लॉक व ऑनलाइन सिंक
+         ===================================================== -->
+    <div class="tab-panel" id="tabSettings" data-panel="settings" hidden>
+      <div class="settings-grid">
+        <!-- दुकान की जानकारी -->
+        <section class="card" aria-labelledby="shop-profile-heading">
+          <div class="card-header">
             <div class="card-title-group">
-              <h2>तैयार रिमाइंडर मैसेज</h2>
-              <p class="card-subtitle">जानकारी भरते ही यह मैसेज अपने आप अपडेट होता है।</p>
-            </div>
-            <button type="button" class="copy-btn" id="copyMessageBtn" disabled aria-label="मैसेज कॉपी करें">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/>
-                <path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
-              <span id="copyBtnText">कॉपी करें</span>
-            </button>
-          </div>
-
-          <div class="message-bubble-wrap">
-            <div class="message-bubble" id="messagePreview" role="region" aria-live="polite" aria-label="रिमाइंडर मैसेज प्रीव्यू">
-              <p class="message-empty-state" id="messageEmptyState">
-                रिमाइंडर मैसेज देखने के लिए कृपया कम से कम एक बकाया (सोना, चांदी या नकद) दर्ज करें।
-              </p>
-              <pre class="message-text" id="messageText" hidden></pre>
+              <h2 id="shop-profile-heading">दुकान की जानकारी (PDF के लिए)</h2>
+              <p class="card-subtitle">एक बार सेव करें — हर हिंदी PDF रसीद के हेडर में अपने आप दिखेगी।</p>
             </div>
           </div>
-        </div>
 
-        <!-- चार मुख्य बटन -->
-        <div class="card actions-card">
-          <h2 class="actions-heading">रिमाइंडर भेजें</h2>
-          <p class="actions-status-note" id="actionsStatusNote" aria-live="polite"></p>
-
-          <div class="action-buttons-grid">
-            <button type="button" class="action-btn btn-whatsapp" id="whatsappBtn" disabled>
-              <span class="action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 19.05 4.9 9.83 9.83 0 0 0 12.04 2zm0 18.14h-.01a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.37c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.22-8.25 8.22zm4.52-6.16c-.25-.12-1.47-.72-1.7-.8-.22-.09-.39-.13-.56.12-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.16.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.02 2.57c.12.16 1.75 2.67 4.24 3.75.59.25 1.05.41 1.41.52.6.19 1.14.16 1.56.1.48-.07 1.47-.6 1.68-1.18.2-.58.2-1.08.14-1.18-.06-.1-.23-.16-.48-.29z"/>
-                </svg>
-              </span>
-              <span class="action-text">
-                <strong>WhatsApp रिमाइंडर</strong>
-                <small>WhatsApp में तैयार मैसेज खोलें</small>
-              </span>
-            </button>
-
-            <button type="button" class="action-btn btn-sms" id="smsBtn" disabled>
-              <span class="action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-                  <path d="M8 9.5h8M8 13h5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-                </svg>
-              </span>
-              <span class="action-text">
-                <strong>SMS रिमाइंडर</strong>
-                <small>SMS ऐप में नंबर और मैसेज भरें</small>
-              </span>
-            </button>
-
-            <button type="button" class="action-btn btn-call" id="callBtn" disabled>
-              <span class="action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M6.6 3.5h2.9l1.3 4.2-2 1.6a13.2 13.2 0 0 0 5.9 5.9l1.6-2 4.2 1.3v2.9A2.6 2.6 0 0 1 17.9 20 14.9 14.9 0 0 1 4 6.1a2.6 2.6 0 0 1 2.6-2.6z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="action-text">
-                <strong>सीधे कॉल करें</strong>
-                <small>फोन डायलर में नंबर खोलें</small>
-              </span>
-            </button>
-
-            <button type="button" class="action-btn btn-pdf" id="pdfBtn" disabled>
-              <span class="action-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M6 3h8l4 4v14H6V3z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
-                  <path d="M14 3v4h4M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </span>
-              <span class="action-text">
-                <strong>PDF बनाएं और शेयर करें</strong>
-                <small>हिंदी PDF डाउनलोड व WhatsApp पर शेयर</small>
-              </span>
-            </button>
+          <div class="settings-form">
+            <div class="field-group">
+              <label for="profileShopName">दुकान का नाम</label>
+              <input type="text" id="profileShopName" maxlength="80" placeholder="जैसे: श्री गणेश ज्वैलर्स">
+            </div>
+            <div class="field-group">
+              <label for="profileShopPhone">दुकान का मोबाइल नंबर</label>
+              <input type="tel" id="profileShopPhone" inputmode="tel" maxlength="20" placeholder="जैसे: 9876543210">
+            </div>
+            <div class="field-group">
+              <label for="profileShopAddress">दुकान का पता</label>
+              <textarea id="profileShopAddress" rows="2" maxlength="160" placeholder="जैसे: मुख्य सर्राफा बाजार, जयपुर"></textarea>
+            </div>
+            <button type="button" class="settings-primary-btn" id="saveShopProfileBtn">दुकान की जानकारी सेव करें</button>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+
+        <!-- 4–6 अंकों का PIN सुरक्षा लॉक -->
+        <section class="card" aria-labelledby="pin-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="pin-heading">सुरक्षा PIN लॉक (4–6 अंक)</h2>
+              <p class="card-subtitle">दुकान के फोन पर ग्राहकों की जानकारी को सुरक्षित रखने के लिए PIN लगाएं।</p>
+            </div>
+            <span class="pill-tag" id="pinStatusBadge">बंद</span>
+          </div>
+
+          <div class="settings-form">
+            <div class="field-group" id="currentPinGroup" hidden>
+              <label for="currentPinInput">मौजूदा PIN</label>
+              <input type="password" id="currentPinInput" inputmode="numeric" maxlength="6" placeholder="मौजूदा PIN डालें">
+            </div>
+            <div class="field-group">
+              <label for="newPinInput">नया PIN (4 से 6 अंक)</label>
+              <input type="password" id="newPinInput" inputmode="numeric" maxlength="6" placeholder="जैसे: 2580">
+            </div>
+            <div class="field-group">
+              <label for="confirmPinInput">PIN दोबारा लिखें</label>
+              <input type="password" id="confirmPinInput" inputmode="numeric" maxlength="6" placeholder="वही PIN दोबारा डालें">
+            </div>
+            <p class="field-hint" id="pinFeedback" aria-live="polite"></p>
+            <div class="btn-row">
+              <button type="button" class="settings-primary-btn" id="savePinBtn">PIN सेव करें</button>
+              <button type="button" class="settings-secondary-btn" id="lockAppBtn" hidden>अभी लॉक करें</button>
+              <button type="button" class="settings-danger-btn" id="removePinBtn" hidden>PIN हटाएं</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ऑनलाइन क्लाउड सिंक (Supabase) -->
+        <section class="card card-full-span" aria-labelledby="cloud-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="cloud-heading">ऑनलाइन डेटा सिंक (Supabase सेटअप)</h2>
+              <p class="card-subtitle">ऑनलाइन स्टोर करने के लिए अपना Supabase प्रोजेक्ट URL, Anon Key और दुकान कोड जोड़ें।</p>
+            </div>
+            <span class="pill-tag" id="cloudStatusBadge">लोकल मोड</span>
+          </div>
+
+          <div class="info-banner" id="cloudInfoBanner">
+            अभी ऑनलाइन सिंक कनेक्ट नहीं है — आपका सारा डेटा केवल इसी डिवाइस में सुरक्षित सेव हो रहा है। सेटअप के चरण <strong>CLOUD_SETUP.md</strong> में दिए गए हैं।
+          </div>
+
+          <div class="settings-form cloud-form-grid">
+            <div class="field-group">
+              <label for="cloudUrlInput">Supabase प्रोजेक्ट URL</label>
+              <input type="url" id="cloudUrlInput" placeholder="https://xxxx.supabase.co">
+            </div>
+            <div class="field-group">
+              <label for="cloudShopCodeInput">दुकान कोड / सिंक आईडी</label>
+              <input type="text" id="cloudShopCodeInput" maxlength="60" placeholder="जैसे: ganesh-jewellers-01">
+            </div>
+            <div class="field-group field-full">
+              <label for="cloudKeyInput">Supabase Publishable / Anon Key</label>
+              <input type="password" id="cloudKeyInput" placeholder="यहाँ Anon / Publishable Key पेस्ट करें">
+            </div>
+          </div>
+
+          <p class="field-hint cloud-meta" id="cloudSyncMeta" aria-live="polite"></p>
+
+          <div class="btn-row cloud-actions">
+            <button type="button" class="settings-primary-btn" id="connectCloudBtn">ऑनलाइन जोड़ें और सिंक करें</button>
+            <button type="button" class="settings-secondary-btn" id="pushCloudBtn" disabled>अभी अपलोड सिंक करें</button>
+            <button type="button" class="settings-secondary-btn" id="pullCloudBtn" disabled>ऑनलाइन से डेटा लाएं</button>
+            <button type="button" class="settings-danger-btn" id="disconnectCloudBtn" hidden>कनेक्शन हटाएं</button>
+          </div>
+        </section>
+
+        <!-- JSON बैकअप व रीस्टोर -->
+        <section class="card card-full-span" aria-labelledby="backup-heading">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 id="backup-heading">बैकअप और रीस्टोर (JSON)</h2>
+              <p class="card-subtitle">दूसरे फोन में डेटा ले जाने के लिए तुरंत बैकअप फाइल डाउनलोड या रीस्टोर करें।</p>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="settings-primary-btn" id="exportBackupBtn">बैकअप डाउनलोड करें</button>
+            <label class="settings-secondary-btn file-btn-label" for="importBackupInput">
+              बैकअप रीस्टोर करें
+              <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
+            </label>
+          </div>
+        </section>
+      </div>
+    </div>
 
     <footer class="app-footer">
-      <p>बकाया रिमाइंडर • आपकी सारी जानकारी पूरी तरह निजी है और किसी बाहरी सर्वर पर नहीं भेजी जाती।</p>
+      <p id="footerPrivacyNote">बकाया रिमाइंडर • बिना ऑनलाइन सिंक जोड़े आपकी जानकारी केवल इसी डिवाइस में सुरक्षित रहती है।</p>
     </footer>
   </div>
+
+  <!-- मोबाइल निचला नेविगेशन बार -->
+  <nav class="mobile-bottom-nav" aria-label="मोबाइल नेविगेशन">
+    <button type="button" class="bottom-nav-btn is-active" data-tab="reminder" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      </svg>
+      <span>रिमाइंडर</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="history" aria-selected="false">
+      <span class="nav-icon-wrap">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+        </svg>
+        <span class="nav-badge" id="mobilePendingBadge" hidden>0</span>
+      </span>
+      <span>इतिहास</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="settings" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 10l2-5h12l2 5M5 10v9h14v-9M9 19v-5h6v5" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round"/>
+      </svg>
+      <span>दुकान / सिंक</span>
+    </button>
+  </nav>
 
   <!-- PDF प्रीव्यू एवं शेयर मोडल -->
   <div class="modal-backdrop" id="pdfModal" role="dialog" aria-modal="true" aria-labelledby="pdfModalTitle" hidden>
@@ -400,10 +660,37 @@
     </div>
   </div>
 
+  <!-- सुरक्षा PIN लॉक स्क्रीन -->
+  <div class="pin-lock-overlay" id="pinLockOverlay" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle" hidden>
+    <div class="pin-lock-card">
+      <div class="pin-lock-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h2 id="pinLockTitle">बकाया रिमाइंडर लॉक है</h2>
+      <p>आगे बढ़ने के लिए अपना 4–6 अंकों का PIN दर्ज करें।</p>
+      <form id="unlockPinForm" novalidate autocomplete="off">
+        <input
+          type="password"
+          id="unlockPinInput"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="••••"
+          aria-label="PIN दर्ज करें"
+        >
+        <p class="pin-lock-error" id="unlockPinError" hidden></p>
+        <button type="submit" class="pin-unlock-btn">अनलॉक करें</button>
+      </form>
+    </div>
+  </div>
+
   <!-- टोस्ट नोटिफिकेशन -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="./vendor/jspdf.umd.min.js"></script>
+  <script src="./cloud-sync.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
