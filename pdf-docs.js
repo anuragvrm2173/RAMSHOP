@@ -369,7 +369,11 @@
     ctx.stroke();
     curY += tableH + 56;
 
-    const noteH = data.shop.name ? 242 : 196;
+    const closingText = data.closingLine || 'कृपया जल्द से जल्द भुगतान करें।';
+    ctx.font = `600 38px ${FONT_FAMILY}`;
+    const closingLines = wrapText(ctx, closingText, contentW - 110);
+    const closingLineH = 54;
+    const noteH = 148 + closingLines.length * closingLineH + (data.shop.name ? 48 : 0);
     ctx.fillStyle = '#FBF5E6';
     ctx.strokeStyle = '#DFC890';
     ctx.lineWidth = 2.5;
@@ -379,15 +383,19 @@
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#3E2723';
-    ctx.font = `600 39px ${FONT_FAMILY}`;
-    ctx.fillText(data.closingLine || 'कृपया जल्द से जल्द भुगतान करें।', cx, curY + 48);
+    ctx.font = `600 38px ${FONT_FAMILY}`;
+    let noteY = curY + 46;
+    closingLines.forEach((ln) => {
+      ctx.fillText(ln, cx, noteY);
+      noteY += closingLineH;
+    });
     ctx.fillStyle = '#8F6813';
     ctx.font = `700 41px ${FONT_FAMILY}`;
-    ctx.fillText('धन्यवाद!', cx, curY + 114);
+    ctx.fillText('धन्यवाद!', cx, noteY + 14);
     if (data.shop.name) {
       ctx.fillStyle = '#5D4037';
       ctx.font = `600 29px ${FONT_FAMILY}`;
-      ctx.fillText(wrapText(ctx, `— ${data.shop.name}`, contentW - 100)[0] || '', cx, curY + 180);
+      ctx.fillText(wrapText(ctx, `— ${data.shop.name}`, contentW - 100)[0] || '', cx, noteY + 78);
     }
 
     drawFooter(ctx, W, H, marginX, contentW, 'यह एक डिजिटल भुगतान रिमाइंडर है।', `संदर्भ: ${data.refNo}`);

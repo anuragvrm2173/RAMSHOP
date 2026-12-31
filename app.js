@@ -21,6 +21,7 @@
   const TONE_CLOSING = {
     polite: 'कृपया जल्द से जल्द भुगतान करें।',
     normal: 'कृपया सुविधानुसार शीघ्र भुगतान करें।',
+    overdue: 'आपका बकाया बहुत दिन से बाकी है कृपया जितना जल्दी हो सके भुगतान करे ।',
     final: 'यह अंतिम स्मरण है, कृपया जल्द भुगतान सुनिश्चित करें।'
   };
 
@@ -515,7 +516,10 @@
     if (dues.gold > 0) lines.push(`${formatWeight(dues.gold)} ग्राम सोना`);
     if (dues.silver > 0) lines.push(`${formatWeight(dues.silver)} ग्राम चांदी`);
     if (dues.cash > 0) lines.push(`${formatCash(dues.cash)} रुपये नकद`);
-    lines.push(`दिनांक: ${formatDateDDMMYYYY(state.dueDate)}`);
+    const dateLine = reminderTone === 'overdue'
+      ? `दिनांक: ${formatDateDDMMYYYY(state.dueDate)} से`
+      : `दिनांक: ${formatDateDDMMYYYY(state.dueDate)}`;
+    lines.push(dateLine);
     lines.push(TONE_CLOSING[reminderTone] || TONE_CLOSING.polite);
     lines.push('धन्यवाद!');
     return lines.join('\n');
@@ -1726,7 +1730,7 @@
         address: state.customerAddress.trim()
       },
       refNo: state.refNo,
-      dateStr: formatDateDDMMYYYY(state.dueDate),
+      dateStr: reminderTone === 'overdue' ? `${formatDateDDMMYYYY(state.dueDate)} से` : formatDateDDMMYYYY(state.dueDate),
       dueRows,
       closingLine: TONE_CLOSING[reminderTone] || TONE_CLOSING.polite,
       filename: `bakaya-reminder-${(state.refNo || 'BR').replace(/[^A-Za-z0-9-]/g, '-')}.pdf`
